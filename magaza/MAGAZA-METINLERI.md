@@ -1,11 +1,11 @@
 # Duello: AR Laser Tag - mağaza metinleri
 
 Paket kimliği: `com.yalduz.duello` · Sürüm: 1.0.0 · Kategori: Oyunlar > Aksiyon
-Gizlilik politikası adresi: `https://<alan adı>/gizlilik.html` (içindeki iletişim e-postası doldurulmalı)
+Gizlilik politikası ve destek adresi: `https://ar.89-28-202-112.sslip.io/gizlilik.html` (iletişim: GitHub sorun sayfası)
 
 ## Türkçe
 
-**Ad:** Duello: AR Laser Tag
+**Ad:** Düello: AR Lazer Savaşı
 **Alt başlık (30):** Kamerayla 1'e 1 düello
 **Tanıtım metni (170):** Telefonunu kap, arkadaşını karşına al. Kameran sahaya dönüşsün: nişan al, etiketle, kazan.
 
@@ -14,7 +14,7 @@ Duello, telefon kamerasıyla oynanan bire bir AR lazer tag oyunudur. Ek donanım
 
 - Oda kur, 4 haneli kodu arkadaşına söyle, maç başlasın
 - Üç mod: Süreli (3 dakika), Tek Can, Saklambaç
-- Dört farklı silah, her birinin menzili ve hızı ayrı
+- Dört farklı silah: AK-74M, tabanca, pompalı, keskin nişancı; her birinin hasarı ve hızı ayrı
 - Odada beliren can ve mermi kutularının yanına yürü ya da vurarak al
 - Tek başına Drone Savaşı ve bota karşı Antrenman
 - Bomba ve flaş bombası
@@ -37,7 +37,7 @@ Duello is a one-on-one AR laser tag game played with your phone camera. No extra
 
 - Create a room, share the 4-digit code, start the match
 - Three modes: Timed (3 minutes), One Life, Hide and Seek
-- Four weapons with different range and fire rate
+- Four weapons: AK-74M, pistol, shotgun, sniper rifle, each with its own damage and fire rate
 - Walk up to health and ammo crates that appear around you, or shoot them to collect
 - Solo Drone Battle and bot Training
 - Grenades and flashbangs
