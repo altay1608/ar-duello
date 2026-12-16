@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#000000">
+<title>AR Düello</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html,body{margin:0;height:100%;background:#000;overflow:hidden;overscroll-behavior:none;touch-action:none;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#fff}
+#stage{position:fixed;inset:0;overflow:hidden;background:#000}
+#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform-origin:50% 50%;will-change:transform}
+#gl,#dbg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#hud{position:fixed;inset:0;pointer-events:none;
+  padding:max(10px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+#hud>*{position:absolute}
+.sh{text-shadow:0 1px 3px rgba(0,0,0,.75)}
+/* üst */
+#top{top:max(10px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));display:flex;align-items:center;gap:10px;pointer-events:auto}
+#pauseBtn{width:34px;height:34px;border-radius:50%;border:1.5px solid rgba(255,255,255,.75);background:rgba(0,0,0,.25);color:#fff;font-size:13px;display:grid;place-items:center;padding:0}
+#timer{font-variant-numeric:tabular-nums;font-size:14px;letter-spacing:.06em;font-weight:600}
+#score{top:max(12px,env(safe-area-inset-top));right:max(64px,calc(env(safe-area-inset-right) + 50px));font-size:12px;letter-spacing:.12em;font-weight:700;opacity:.9}
+#toast{top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);padding:5px 14px;border-radius:999px;background:rgba(0,0,0,.45);
+  font-size:11px;letter-spacing:.16em;font-weight:700;white-space:nowrap;opacity:0;transition:opacity .2s}
+#toast.on{opacity:1}
+/* can */
+#hp{left:max(16px,env(safe-area-inset-left));top:24%;height:34%;width:5px;border-radius:3px;background:rgba(255,255,255,.22)}
+#hpFill{position:absolute;left:0;right:0;bottom:0;border-radius:3px;background:#fff;height:100%;transition:height .25s,background .25s}
+#hpNum{position:absolute;left:-2px;top:-20px;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+/* mermi */
+#ammo{right:max(16px,env(safe-area-inset-right));top:20%;height:40%;width:26px;display:flex;flex-direction:column;align-items:flex-end}
+#ammoNum{font-size:18px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1}
+#ammoRes{font-size:10px;opacity:.8;margin:2px 0 6px;letter-spacing:.05em}
+#ammoBar{flex:1;width:9px;display:flex;flex-direction:column-reverse;gap:2px}
+#ammoBar i{flex:1;background:rgba(255,255,255,.25);border-radius:1px}
+#ammoBar i.f{background:#fff}
+#ammoBar.low i.f{background:#ffcf3a}
+/* nişangah */
+#cross{left:50%;top:50%;width:0;height:0}
+#cross b{position:absolute;background:#fff;box-shadow:0 0 2px rgba(0,0,0,.9);border-radius:1px}
+#cross .d{width:3px;height:3px;left:-1.5px;top:-1.5px;border-radius:50%}
+#cross .l,#cross .r{height:2px;width:9px;top:-1px}
+#cross .u,#cross .w{width:2px;height:9px;left:-1px}
+#hitm{left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;opacity:0}
+#hitm:before,#hitm:after{content:"";position:absolute;left:12px;top:0;width:2px;height:26px;background:#fff;box-shadow:0 0 3px #000;transform:rotate(45deg);
+  -webkit-mask:linear-gradient(#000 0 30%,transparent 30% 70%,#000 70%);mask:linear-gradient(#000 0 30%,transparent 30% 70%,#000 70%)}
+#hitm:after{transform:rotate(-45deg)}
+#hitm.on{animation:hm .22s ease-out}
+#hitm.hs:before,#hitm.hs:after{background:#ff4848}
+@keyframes hm{0%{opacity:1;transform:scale(.7)}100%{opacity:0;transform:scale(1.25)}}
+#warn{left:50%;top:calc(50% + 46px);transform:translateX(-50%);font-size:11px;letter-spacing:.18em;font-weight:800;color:#ffcf3a;opacity:0;white-space:nowrap}
+#warn.on{opacity:1;animation:bl 1s steps(2) infinite}
+@keyframes bl{50%{opacity:.35}}
+/* hasar sayıları */
+.dmg{position:absolute;font-weight:900;font-size:22px;font-variant-numeric:tabular-nums;transform:translate(-50%,-50%);animation:dm .75s ease-out forwards;
+  text-shadow:0 2px 4px rgba(0,0,0,.85),0 0 1px #000;will-change:transform,opacity}
+.dmg.hs{font-size:32px;color:#ffd84a}
+.dmg.lb{font-size:17px;opacity:.9}
+@keyframes dm{0%{opacity:0;transform:translate(-50%,-30%) scale(.6)}15%{opacity:1;transform:translate(-50%,-70%) scale(1.15)}100%{opacity:0;transform:translate(-50%,-230%) scale(1)}}
+/* rakip can barı */
+#ehp{width:74px;height:5px;margin-left:-37px;border-radius:3px;background:rgba(0,0,0,.5);overflow:hidden;opacity:0;transition:opacity .2s}
+#ehp i{display:block;height:100%;width:100%;background:#ff4848;transition:width .15s}
+/* butonlar */
+.btn{pointer-events:auto;border-radius:50%;border:2px solid rgba(255,255,255,.8);background:rgba(0,0,0,.18);color:#fff;font-weight:700;letter-spacing:.14em;
+  display:grid;place-items:center;font-size:10px;padding:0;backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);touch-action:none}
+.btn.dn{background:rgba(255,255,255,.35);transform:scale(.94)}
+#aimBtn{left:max(34px,calc(env(safe-area-inset-left) + 20px));bottom:max(34px,calc(env(safe-area-inset-bottom) + 22px));width:68px;height:68px}
+#fireBtn{right:max(34px,calc(env(safe-area-inset-right) + 20px));bottom:max(34px,calc(env(safe-area-inset-bottom) + 22px));width:84px;height:84px;font-size:11px}
+#relBtn{right:max(128px,calc(env(safe-area-inset-right) + 114px));bottom:max(96px,calc(env(safe-area-inset-bottom) + 84px));width:46px;height:46px;font-size:18px;letter-spacing:0}
+/* vurulma */
+#vig{inset:0;background:radial-gradient(ellipse at center,rgba(255,0,0,0) 35%,rgba(200,0,0,.75) 100%);opacity:0;transition:opacity .5s}
+#flash{inset:0;background:#fff;opacity:0}
+/* ekranlar */
+.scr{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;padding:24px;
+  background:rgba(6,8,12,.86);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);z-index:10}
+.scr[hidden]{display:none}
+.scr h1{margin:0;font-size:34px;letter-spacing:.2em;font-weight:900}
+.scr h2{margin:0;font-size:26px;letter-spacing:.16em;font-weight:900}
+.scr p{margin:0;max-width:420px;font-size:14px;line-height:1.5;color:#c9d1dc}
+.scr small{color:#8d98a8;font-size:12px;max-width:420px;line-height:1.45}
+.go{pointer-events:auto;border:0;border-radius:999px;background:#fff;color:#0a0c10;font-weight:800;letter-spacing:.18em;font-size:14px;padding:15px 38px;margin-top:6px}
+.go:disabled{opacity:.45}
+.opt{display:flex;align-items:center;gap:8px;font-size:13px;color:#c9d1dc}
+.opt input{width:18px;height:18px}
+#banner{left:50%;top:30%;transform:translateX(-50%);font-size:22px;letter-spacing:.2em;font-weight:900;opacity:0;transition:opacity .25s;white-space:nowrap}
+#banner.on{opacity:1}
+/* silah adı, değiştirme, dürbün, kutu oku, efektler */
+#wname{right:max(52px,calc(env(safe-area-inset-right) + 40px));top:20%;font-size:10px;letter-spacing:.16em;font-weight:800;opacity:.85;white-space:nowrap}
+#swapBtn{right:max(34px,calc(env(safe-area-inset-right) + 20px));bottom:max(134px,calc(env(safe-area-inset-bottom) + 122px));width:46px;height:46px;font-size:17px;letter-spacing:0}
+#scope{inset:0;opacity:0;background:radial-gradient(circle at center,transparent 0,transparent 37vmin,#000 37.6vmin)}
+#scope:before,#scope:after{content:"";position:absolute;background:rgba(0,0,0,.85)}
+#scope:before{left:50%;top:calc(50% - 37vmin);width:1px;height:74vmin}
+#scope:after{top:50%;left:calc(50% - 37vmin);height:1px;width:74vmin}
+#arrow{top:50%;font-size:26px;font-weight:900;opacity:0;transition:opacity .2s;transform:translateY(-50%)}
+#arrow.l{left:max(40px,env(safe-area-inset-left));opacity:1}#arrow.r{right:max(60px,env(safe-area-inset-right));opacity:1}
+#arrow small{display:block;font-size:9px;letter-spacing:.14em}
+#dark{inset:0;background:#000;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;pointer-events:auto}
+#dark.on{display:flex}#dark b{font-size:20px;letter-spacing:.18em}#dark span{font-size:44px;font-weight:900;font-variant-numeric:tabular-nums}
+#role{left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);font-size:11px;letter-spacing:.16em;font-weight:800;opacity:.9;white-space:nowrap}
+.spk{position:absolute;width:5px;height:5px;border-radius:50%;background:#ffd27a;box-shadow:0 0 6px #ff9a2e;animation:sp .32s ease-out forwards;will-change:transform,opacity}
+.spk.r{background:#ff6b6b;box-shadow:0 0 6px #ff2e2e}
+@keyframes sp{to{transform:translate(var(--dx),var(--dy)) scale(.2);opacity:0}}
+.ring{position:absolute;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;border:3px solid #ffd84a;animation:rg .4s ease-out forwards}
+@keyframes rg{to{transform:scale(4.2);opacity:0}}
+#stage.low{filter:saturate(.45) brightness(.82)}
+#vig.pulse{animation:vp .9s ease-in-out infinite}
+@keyframes vp{0%,100%{opacity:.28}50%{opacity:.55}}
+#fireBtn.off,#aimBtn.off{opacity:.3}
+/* menü ve lobi */
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center}
+.go.sec{background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.7)}
+.go.sm{padding:11px 22px;font-size:12px}
+.inp{pointer-events:auto;-webkit-user-select:text;user-select:text;background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.35);border-radius:12px;color:#fff;
+  font-size:16px;padding:11px 14px;text-align:center;width:190px;outline:none}
+.inp.code{width:120px;letter-spacing:.35em;font-weight:800;font-size:20px}
+.seg{display:flex;border:1.5px solid rgba(255,255,255,.35);border-radius:12px;overflow:hidden}
+.seg button{pointer-events:auto;background:transparent;border:0;color:#c9d1dc;padding:10px 14px;font-size:12px;font-weight:700;letter-spacing:.06em}
+.seg button.on{background:#fff;color:#0a0c10}
+#codeBig{font-size:52px;font-weight:900;letter-spacing:.3em;margin:0 0 0 .3em;font-variant-numeric:tabular-nums}
+#plist{display:flex;flex-direction:column;gap:6px;min-width:230px}
+#plist div{display:flex;justify-content:space-between;gap:16px;padding:9px 14px;border-radius:10px;background:rgba(255,255,255,.07);font-size:14px}
+#plist i{font-style:normal;color:#8d98a8}#plist i.ok{color:#5be08a}
+.scr{overflow-y:auto;touch-action:pan-y}
+#prof{display:flex;flex-direction:column;align-items:center;gap:5px}
+#prof b{font-size:13px;letter-spacing:.16em;color:#ffd84a}
+.xpb{width:220px;height:5px;border-radius:3px;background:rgba(255,255,255,.15);overflow:hidden}.xpb i{display:block;height:100%;background:#ffd84a;width:0}
+#armory{background:linear-gradient(180deg,rgba(6,8,12,.92) 0,rgba(6,8,12,.55) 45%,rgba(6,8,12,.15) 100%);backdrop-filter:none;-webkit-backdrop-filter:none;justify-content:flex-start}
+#skins{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:560px}
+.skin{pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:4px;width:84px;padding:9px 4px;border-radius:12px;border:1.5px solid rgba(255,255,255,.25);background:rgba(0,0,0,.45);color:#fff}
+.skin i{width:34px;height:34px;border-radius:50%;border:2px solid rgba(255,255,255,.5)}
+.skin span{font-size:11px;font-weight:800;letter-spacing:.1em}.skin small{font-size:9px;color:#8d98a8}
+.skin.on{border-color:#ffd84a}.skin.on small{color:#ffd84a}.skin.lock{opacity:.45}
+@media (max-height:420px){.scr{gap:9px;padding:12px}.scr h1{font-size:24px}.scr p{font-size:12px}#codeBig{font-size:38px}.go{padding:11px 30px}}
+@media (prefers-reduced-motion:reduce){#vig.pulse,#warn.on{animation:none}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <video id="cam" playsinline muted autoplay></video>
+  <canvas id="gl"></canvas>
+  <canvas id="dbg"></canvas>
+</div>
+
+<div id="hud" hidden>
+  <div id="scope"></div><div id="vig"></div><div id="flash"></div>
+  <div id="top"><button id="pauseBtn" aria-label="Duraklat">❚❚</button><span id="timer" class="sh">00:00</span></div>
+  <div id="toast" class="sh"></div>
+  <div id="score" class="sh">ELEME 0</div>
+  <div id="hp"><span id="hpNum" class="sh">500</span><div id="hpFill"></div></div>
+  <div id="ammo"><span id="ammoNum" class="sh">30</span><span id="ammoRes" class="sh">×3</span><div id="ammoBar"></div></div>
+  <div id="wname" class="sh">AK-47</div>
+  <div id="ehp"><i></i></div>
+  <div id="arrow" class="sh"></div>
+  <div id="role" class="sh"></div>
+  <div id="cross"><b class="d"></b><b class="l"></b><b class="r"></b><b class="u"></b><b class="w"></b></div>
+  <div id="hitm"></div>
+  <div id="warn" class="sh"></div>
+  <div id="banner" class="sh"></div>
+  <div id="nums"></div>
+  <button id="aimBtn" class="btn">NİŞAN</button>
+  <button id="swapBtn" class="btn" aria-label="Silah değiştir">⇅</button>
+  <button id="relBtn" class="btn" aria-label="Şarjör değiştir">⟳</button>
+  <button id="fireBtn" class="btn">ATEŞ</button>
+  <div id="dark"><b id="darkT"></b><span id="darkN"></span></div>
+</div>
+
+<div id="start" class="scr">
+  <h1>AR DÜELLO</h1>
+  <p>Telefonu yatay tut, kamerayı rakibine çevir ve ateş et. Kafa en çok, kol ve bacak en az hasarı verir.</p>
+  <div id="prof"><b id="profRank">SEVİYE 1 · ACEMİ</b><div class="xpb"><i id="profBar"></i></div><small id="profStat"></small></div>
+  <div class="row"><input id="nameInp" class="inp" maxlength="14" placeholder="Adın" autocomplete="off"><button id="armoryBtn" class="go sec sm">SİLAHLIK</button></div>
+  <div class="row">
+    <button id="soloBtn" class="go" disabled>YÜKLENİYOR…</button>
+  </div>
+  <div class="seg" id="modeSeg">
+    <button data-m="timed" class="on">SÜRELİ 3 DK</button><button data-m="onelife">TEK CAN</button><button data-m="hunt">SAKLAMBAÇ</button>
+  </div>
+  <div class="row">
+    <button id="createBtn" class="go sec sm" disabled>ODA KUR</button>
+    <input id="codeInp" class="inp code" inputmode="numeric" maxlength="4" placeholder="KOD" autocomplete="off">
+    <button id="joinBtn" class="go sec sm" disabled>KATIL</button>
+  </div>
+  <small id="startMsg">Kamera izni istenecek. Görüntü telefondan dışarı çıkmaz, her şey cihazda işlenir.</small>
+</div>
+<div id="armory" class="scr" hidden>
+  <h2>SİLAHLIK</h2><small>Kaplamalar seviye atladıkça açılır. Seçtiğin kaplama arkadaki silahta görünür.</small>
+  <div id="skins"></div>
+  <button id="armoryBack" class="go sm">TAMAM</button>
+</div>
+<div id="lobby" class="scr" hidden>
+  <small>ODA KODU</small><div id="codeBig">----</div>
+  <small id="lobbyMode"></small>
+  <div id="plist"></div>
+  <div class="row"><button id="readyBtn" class="go">HAZIRIM</button><button id="leaveBtn" class="go sec sm">ÇIK</button></div>
+  <small id="lobbyMsg">Arkadaşın aynı adresi açıp bu kodu girsin.</small>
+</div>
+<div id="pause" class="scr" hidden><h2 id="pauseT">DURAKLATILDI</h2><div class="row"><button id="resumeBtn" class="go">DEVAM</button><button id="quitBtn" class="go sec sm">MENÜYE DÖN</button></div></div>
+<div id="dead" class="scr" hidden><h2 id="deadT">VURULDUN</h2><p id="deadMsg"></p><p id="xpLine" style="color:#ffd84a;font-weight:700;letter-spacing:.06em"></p><div class="row"><button id="againBtn" class="go">TEKRAR OYNA</button><button id="menuBtn" class="go sec sm">MENÜ</button></div></div>
+
+<script src="vendor/pose/pose.js"></script>
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js"}}</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
