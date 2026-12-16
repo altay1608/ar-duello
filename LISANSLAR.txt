@@ -1,15 +1,16 @@
 AR Düello - kullanılan hazır içerikler
 
-Silah modelleri (public/assets/weapons/*.glb)
-  "FPS Weapons Pack by Sotudios." - CC BY 4.0 (https://sotudios.com/Assets/FPS-WeaponsPack/)
-  Ticari kullanım serbest; bu atıf uygulama içinde görünür olmalı (menüde yazıyor).
-  Kullanılanlar: Laser Rifle, Ion Cannon, Combat Shotgun, Tesla Projector.
+3B silah + kollar (assets/ak47.glb)
+  "Ak47" - kursat_sokmen (Sketchfab, https://skfb.ly/6UEL9) - CC BY 4.0
+  Ticari kullanım serbest, uygulama içinde yazar adı belirtilmeli. Dokular küçültüldü.
+  Alındığı yer: github.com/mohsenheydari/three-fps
+
+Ateş sesi (assets/shot.mp3)
+  github.com/mohsenheydari/three-fps deposundan (depo MIT lisanslı).
+  Sesin asıl kaynağı depoda yazmıyor: mağazaya çıkmadan önce lisansı net bir sesle değiştirilmeli.
 
 Şarjör, isabet, eleme sesleri (weapon_change / enemy_hurt / enemy_destroy)
   Kenney "Starter Kit FPS" - CC0 (github.com/KenneyNL/Starter-Kit-FPS)
 
-Ateş sesleri
-  Oyunun içinde kodla üretiliyor, hazır ses dosyası yok.
-
 Kütüphaneler
-  three.js (MIT), MediaPipe Pose (Apache 2.0), Basis Universal doku çözücü (Apache 2.0)
+  three.js (MIT), MediaPipe Pose (Apache 2.0)

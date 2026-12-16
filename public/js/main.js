@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/three/loaders/GLTFLoader.js';
-import { KTX2Loader } from '../vendor/three/loaders/KTX2Loader.js';
 import { RoomEnvironment } from '../vendor/three/environments/RoomEnvironment.js';
 import { createGear } from './gear.js';
 
@@ -60,7 +59,7 @@ const streakText = () => STREAK[Math.min(S.streak, STREAK.length - 1)];
 
 /* ================= ses ================= */
 let AC = null; const BUF = {}, rawSnd = {};
-const SND = { reload: 'assets/weapon_change.mp3', hurt: 'assets/enemy_hurt.mp3', down: 'assets/enemy_destroy.mp3' };
+const SND = { shot: 'assets/shot.mp3', reload: 'assets/weapon_change.mp3', hurt: 'assets/enemy_hurt.mp3', down: 'assets/enemy_destroy.mp3' };
 const sndReady = Promise.all(Object.entries(SND).map(async ([k, u]) => { rawSnd[k] = await (await fetch(u)).arrayBuffer(); }));
 async function initAudio() {
   if (AC) { AC.resume(); return; }
@@ -93,12 +92,10 @@ function noise(dur, { gain = 0.3, lp = 900, at = 0 } = {}) {
   s.connect(f); f.connect(g); g.connect(AC.destination); s.start(AC.currentTime + at);
 }
 const sfx = {
-  shot(k, g = 1) {
-    const t = WEAPONS[k].snd, r = 0.96 + Math.random() * 0.08;
-    if (t === 'laser') { tone(1500 * r, 0.11, { type: 'sawtooth', gain: 0.16 * g, to: 320 }); tone(2400 * r, 0.05, { type: 'square', gain: 0.05 * g, to: 900 }); noise(0.05, { gain: 0.12 * g, lp: 5000 }); }
-    else if (t === 'ion') { tone(700 * r, 0.16, { type: 'sawtooth', gain: 0.2 * g, to: 140 }); tone(1900 * r, 0.07, { type: 'triangle', gain: 0.1 * g, to: 600 }); noise(0.08, { gain: 0.15 * g, lp: 2500 }); }
-    else if (t === 'scatter') { noise(0.3, { gain: 0.7 * g, lp: 900 }); tone(260 * r, 0.25, { type: 'sawtooth', gain: 0.28 * g, to: 60 }); tone(900, 0.1, { type: 'square', gain: 0.08 * g, to: 200 }); if (g === 1) sfx.rack(0.34); }
-    else { tone(2600 * r, 0.4, { type: 'square', gain: 0.12 * g, to: 180 }); tone(120, 0.45, { gain: 0.35 * g, to: 45 }); noise(0.5, { gain: 0.4 * g, lp: 1800 }); for (let i = 0; i < 4; i++) noise(0.03, { gain: 0.25 * g, lp: 7000, at: 0.05 + i * 0.06 }); }
+  shot(k) {
+    const w = WEAPONS[k]; play('shot', { gain: 0.9, rate: w.rate * (0.97 + Math.random() * 0.06) });
+    if (k === 'shotgun') { noise(0.28, { gain: 0.7, lp: 650 }); sfx.rack(0.32); }
+    if (k === 'sniper') { noise(0.55, { gain: 0.6, lp: 480 }); tone(90, 0.35, { gain: 0.3, to: 40 }); sfx.rack(0.45); }
   },
   rack(at = 0) { noise(0.05, { gain: 0.3, lp: 3000, at }); tone(240, 0.06, { type: 'square', gain: 0.07, at }); noise(0.05, { gain: 0.25, lp: 2500, at: at + 0.12 }); },
   dry() { tone(1800, 0.03, { type: 'square', gain: 0.08 }); noise(0.04, { gain: 0.15, lp: 4000 }); },
@@ -107,7 +104,7 @@ const sfx = {
   reload() { play('reload', { gain: 0.9 }); },
   swap() { play('reload', { gain: 0.6, rate: 1.4 }); },
   down() { play('down', { gain: 0.8 }); },
-  incoming(k = 'ak') { sfx.shot(k, 0.35); },
+  incoming(k = 'ak') { play('shot', { gain: 0.3, rate: WEAPONS[k].rate * 0.85, lp: 1400 }); },
   hurt() { noise(0.18, { gain: 0.55, lp: 500 }); tone(110, 0.2, { gain: 0.35, to: 55 }); },
   good() { tone(880, 0.08, { gain: 0.14 }); tone(1320, 0.12, { gain: 0.14, at: 0.08 }); },
   beat() { tone(62, 0.12, { gain: 0.5, to: 40 }); tone(58, 0.14, { gain: 0.4, to: 38, at: 0.22 }); },
@@ -126,21 +123,27 @@ const sun = new THREE.DirectionalLight(0xffffff, 2.4); sun.position.set(0.6, 1.2
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.7;
 const muzzleLight = new THREE.PointLight(0xffb060, 0, 3); camera.add(muzzleLight); muzzleLight.position.set(0.08, -0.05, -0.5);
 const gunPivot = new THREE.Group(); camera.add(gunPivot);
-const HIP = { x: 0.16, y: -0.155, z: -0.42, rx: 0.03, ry: 0.07 };   // silahın bel hizasındaki yeri
-const ADS = { x: -0.16, y: 0.075, z: 0.04, rx: -0.03, ry: -0.07, fov: 9 };
-const PORT = { x: 0.0, y: -0.05, z: -0.12 };             // dikey tutuşta silah hedefi kapatmasın
-const GUN_LEN = 0.6;
-const hip = new THREE.Group(); hip.position.set(HIP.x, HIP.y, HIP.z); hip.rotation.set(HIP.rx, HIP.ry, 0); gunPivot.add(hip);
-let gun = null; const guns = {}, gunMats = [], _white = new THREE.Color(1, 1, 1);
-/* kaplama: silahın kendi dokusu seçilen renkte ışıldar */
+const ADS = { x: -0.055, y: 0.0225, z: 0, rx: -0.087, ry: -0.087, fov: 9 };
+const PORT = { x: 0.03, y: -0.075, z: -0.2 };            // dikey tutuşta silah hedefi kapatmasın
+let gun = null, mixer = null, flash = null; const act = {}, gunMats = [], skinCache = {};
+function skinTex(orig, sk) {
+  if (skinCache[sk.id]) return skinCache[sk.id];
+  const img = orig.image, c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d');
+  x.drawImage(img, 0, 0); x.globalAlpha = 0.72; x.fillStyle = sk.color; x.fillRect(0, 0, c.width, c.height);       // boya
+  x.globalAlpha = 0.6; x.globalCompositeOperation = 'overlay'; x.drawImage(img, 0, 0);                              // çizik ve detaylar geri gelsin
+  const t = new THREE.CanvasTexture(c); t.flipY = orig.flipY; t.colorSpace = orig.colorSpace; t.wrapS = orig.wrapS; t.wrapT = orig.wrapT; t.channel = orig.channel; t.anisotropy = 4;
+  return (skinCache[sk.id] = t);
+}
 function applySkin(id) {
   const sk = SKINS.find(k => k.id === id) || SKINS[0];
   for (const m of gunMats) {
-    if (!sk.color) { m.emissive.set(0x000000); m.emissiveMap = null; m.color.set(0xffffff); }
-    else { m.emissive.set(sk.color); m.emissiveMap = m.map; m.emissiveIntensity = sk.glow ?? 0.8; m.color.set(sk.color).lerp(_white, 0.5); }
+    const o = m.userData.orig;
+    if (!sk.color) { m.map = o.map; m.metalness = o.metal; m.roughness = o.rough; }
+    else { m.map = skinTex(o.map, sk); m.metalness = sk.metal; m.roughness = sk.rough; }
     m.needsUpdate = true;
   }
 }
+
 function flashTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.translate(64, 64);
   const g = x.createRadialGradient(0, 0, 2, 0, 0, 62);
@@ -150,27 +153,23 @@ function flashTexture() {
   x.globalAlpha = 0.9; x.beginPath(); x.arc(0, 0, 34, 0, 7); x.fill();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
-const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTexture(), blending: THREE.AdditiveBlending, depthTest: false, transparent: true }));
-flash.visible = false; flash.renderOrder = 5;
-function setGun(k) {
-  if (!guns[k]) return;
-  for (const key in guns) guns[key].visible = key === k;
-  gun = guns[k]; gun.add(flash); flash.position.copy(gun.userData.muzzle); flash.material.color.set(WEAPONS[k].color); muzzleLight.color.set(WEAPONS[k].color);
-}
-const gltfLoader = new GLTFLoader().setKTX2Loader(new KTX2Loader().setTranscoderPath('vendor/three/libs/basis/').detectSupport(renderer));
-const gunReady = Promise.all(WKEYS.map(k => new Promise((res, rej) => gltfLoader.load(`assets/weapons/${WEAPONS[k].model}.glb`, g => {
-  const wrap = new THREE.Group(), inner = g.scene;
-  inner.traverse(o => {
+const gunReady = new Promise((res, rej) => new GLTFLoader().load('assets/ak47.glb', g => {
+  gun = g.scene; gun.scale.setScalar(0.05); gun.position.set(0.04, -0.02, 0); gun.rotation.set(rad(5), rad(185), 0);
+  gun.traverse(o => {
     if (!o.isMesh) return; o.frustumCulled = false;
-    if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
-    if (!gunMats.includes(o.material)) gunMats.push(o.material);
+    const m = o.material;                                    // kol ve el dışındaki malzeme silahın kendisi
+    if (m && m.map && !/arm|hand/i.test(m.name) && !gunMats.includes(m)) { m.userData.orig = { map: m.map, metal: m.metalness, rough: m.roughness }; gunMats.push(m); }
   });
-  const bb = new THREE.Box3().setFromObject(inner), size = bb.getSize(new THREE.Vector3());
-  inner.position.set(-(bb.min.x + size.x * 0.66), -(bb.min.y + size.y * 0.5), -(bb.min.z + size.z * 0.5));   // kabza merkeze gelsin
-  wrap.add(inner); wrap.scale.setScalar(GUN_LEN / size.x); wrap.rotation.y = -Math.PI / 2;                    // namlu ileri baksın
-  wrap.userData.muzzle = new THREE.Vector3(-size.x * 0.66 - 0.04, size.y * 0.1, 0);
-  wrap.visible = false; guns[k] = wrap; hip.add(wrap); res();
-}, undefined, rej)))).then(() => { applySkin(P.skin); setGun(S.w); });
+  applySkin(P.skin);
+  gunPivot.add(gun);
+  mixer = new THREE.AnimationMixer(gun);
+  for (const c of g.animations) act[c.name] = mixer.clipAction(c);
+  act.idle?.play();
+  for (const n of ['fire', 'reload_empty']) if (act[n]) act[n].setLoop(THREE.LoopOnce, 1);
+  flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTexture(), blending: THREE.AdditiveBlending, depthTest: false, transparent: true }));
+  flash.position.set(-0.3, -0.5, 8.6); flash.scale.setScalar(2); flash.visible = false; flash.renderOrder = 5; gun.add(flash);
+  res();
+}, undefined, rej));
 
 /* kovanlar */
 const shellGeo = new THREE.CylinderGeometry(0.0022, 0.0022, 0.011, 8), shellMat = new THREE.MeshStandardMaterial({ color: 0xc9a24a, metalness: 0.9, roughness: 0.35 });
@@ -183,17 +182,17 @@ function ejectShell() {
   u.spin.set(Math.random() * 30, Math.random() * 30, Math.random() * 30);
 }
 /* mermi izi */
-const tracerGeo = new THREE.CylinderGeometry(0.009, 0.004, 1, 6); tracerGeo.translate(0, 0.5, 0);
+const tracerGeo = new THREE.CylinderGeometry(0.004, 0.0015, 1, 6); tracerGeo.translate(0, 0.5, 0);
 const tracers = Array.from({ length: 6 }, () => { const m = new THREE.Mesh(tracerGeo, new THREE.MeshBasicMaterial({ color: 0xffe2a0, transparent: true, blending: THREE.AdditiveBlending, depthTest: false })); m.visible = false; m.userData.life = 0; camera.add(m); return m; });
 let tracerI = 0; const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 function tracer(pt) {
-  if (!gun) return;
+  if (!flash) return;
   const m = tracers[tracerI++ % tracers.length], th = Math.tan(rad(camera.fov / 2));
   flash.getWorldPosition(_a); camera.worldToLocal(_a);
   _b.set((pt.x / innerWidth * 2 - 1) * th * camera.aspect, -(pt.y / innerHeight * 2 - 1) * th, -1).multiplyScalar(14);
   const d = _b.clone().sub(_a), len = d.length();
   m.position.copy(_a); m.quaternion.setFromUnitVectors(_up, d.normalize()); m.scale.set(1, len, 1);
-  m.material.color.set(W().color); m.visible = true; m.userData.life = 0.07; m.material.opacity = 0.9;
+  m.visible = true; m.userData.life = 0.07; m.material.opacity = 0.9;
 }
 function fxUpdate(dt) {
   for (const m of shells) if (m.visible) { const u = m.userData; u.life -= dt; if (u.life <= 0) { m.visible = false; continue; } u.v.y -= 3.2 * dt; m.position.addScaledVector(u.v, dt * 0.3); m.rotation.x += u.spin.x * dt; m.rotation.z += u.spin.z * dt; }
@@ -450,8 +449,9 @@ function fire(now) {
     if (zone) { hits.push(zone); dmgNumber(pt, w.dmg[zone], zone); sparks(pt, zone === 'head'); }
   }
   S.bloom = Math.min(0.035, S.bloom + 0.006 * w.kick); S.kick = Math.min(2.6, w.kick);
-  sfx.shot(S.w); tracer(first);
-  if (gun && !(w.scope && S.ads > 0.6)) { flash.visible = true; flash.material.rotation = Math.random() * 6.28; flash.scale.setScalar((0.34 + Math.random() * 0.16) * Math.min(1.6, 0.8 + w.kick * 0.25)); muzzleLight.intensity = 1.6; setTimeout(() => { flash.visible = false; muzzleLight.intensity = 0; }, 45); }
+  sfx.shot(S.w); tracer(first); ejectShell();
+  if (act.fire) act.fire.reset().play();
+  if (flash && !(w.scope && S.ads > 0.6)) { flash.visible = true; flash.material.rotation = Math.random() * 6.28; flash.scale.setScalar((1.7 + Math.random() * 1.1) * Math.min(1.5, 0.8 + w.kick * 0.2)); muzzleLight.intensity = 6; setTimeout(() => { flash.visible = false; muzzleLight.intensity = 0; }, 45); }
   if (navigator.vibrate) navigator.vibrate(Math.round(10 * w.kick));
   if (hits.length) {
     S.hits++; const head = hits.includes('head'); addXp(head ? XP.head : XP.hit, head ? 'KAFA VURUŞU' : ''); hitMarker(head); head ? sfx.head() : sfx.hit(); if (head) flashScreen(0.12);
@@ -467,13 +467,14 @@ function reload() {
   const a = A(), w = W();
   if (S.reloading || !alive() || a.ammo === w.mag || a.mags <= 0 || S.swap > 0.05) return;
   S.reloading = true; S.firing = false; sfx.reload();
-  const dur = w.reload, key = S.w; S.relStart = performance.now(); S.relDur = dur * 1000;
+  const dur = w.reload, key = S.w, ac = act.reload_empty; S.relStart = performance.now(); S.relDur = dur * 1000;
+  if (ac) { ac.timeScale = ac.getClip().duration / dur; ac.reset().play(); }
   reloadT = [setTimeout(() => sfx.rack(), dur * 1000 - 260), setTimeout(() => { S.reloading = false; const b = S.inv[key]; b.mags--; b.ammo = WEAPONS[key].mag; ui(); }, dur * 1000)];
   ui();
 }
 function swapWeapon() {
   if (S.reloading || !alive() || S.swap > 0.05) return;
-  S.w = WKEYS[(WKEYS.indexOf(S.w) + 1) % WKEYS.length]; S.swap = 1; setTimeout(() => setGun(S.w), 190);   // silah aşağı inince değişir S.firing = false; S.bloom = 0;
+  S.w = WKEYS[(WKEYS.indexOf(S.w) + 1) % WKEYS.length]; S.swap = 1; S.firing = false; S.bloom = 0;
   sfx.swap(); buildAmmoBar(); toast(W().name, 900); ui();
 }
 function hurtFx(d, penalty) {
@@ -498,7 +499,7 @@ function botTick(now) {
 function resetState() {
   clearTimeout(reloadT[0]); clearTimeout(reloadT[1]);
   Object.assign(S, { xp: 0, streak: 0, paused: false, dead: false, kills: 0, eKills: 0, shots: 0, hits: 0, time: 0, reloading: false, firing: false, aiming: false, bloom: 0, enemyDownUntil: 0, eAlive: true, phase: 'fight', role: null, w: 'ak', swap: 0, away: false, darkSince: 0 });
-  resetInv(); buildAmmoBar(); removeCrate(); setGun(S.w); $('vig').style.opacity = 0; $('dark').classList.remove('on');
+  resetInv(); buildAmmoBar(); removeCrate(); $('vig').style.opacity = 0; $('dark').classList.remove('on');
 }
 function startSolo() {
   resetState(); Object.assign(S, { net: false, mode: 'solo', maxHp: BOT.playerHp, hp: BOT.playerHp, emax: BOT.enemyHp, ehp: BOT.enemyHp, botNext: performance.now() + 3000, crateNext: performance.now() + 15000 });
@@ -602,12 +603,10 @@ function frame() {
   gunPivot.visible = !scoped;
   const pf = asp < 1 ? (1 - S.ads) * clamp((1 - asp) * 2.2, 0, 1) : 0;
   gunPivot.position.set(ADS.x * S.ads + PORT.x * pf + Math.sin(t * 1.3) * 0.0015 * idle + sway.x, ADS.y * S.ads + PORT.y * pf + Math.sin(t * 2.1) * 0.0012 * idle + sway.y - dip, ADS.z * S.ads + PORT.z * pf + S.kick * 0.012 * (1 - S.ads * 0.5));
-  const relK = S.reloading ? Math.sin(clamp((now - S.relStart) / S.relDur, 0, 1) * Math.PI) : 0;
-  gunPivot.position.y -= relK * 0.07;
-  gunPivot.rotation.set(S.kick * 0.035 * (1 - S.ads * 0.5) + ADS.rx * S.ads + dip * 3 - relK * 0.5, ADS.ry * S.ads - sway.x * 2 + relK * 0.35, relK * 0.5);
+  gunPivot.rotation.set(S.kick * 0.035 * (1 - S.ads * 0.5) + ADS.rx * S.ads + dip * 3, ADS.ry * S.ads - sway.x * 2, 0);
   if (S.crate) { crateShown += (S.crate.dist - crateShown) * Math.min(1, dt * 6); crateMesh.position.copy(crateDir).multiplyScalar(crateShown); crateMesh.rotation.y += dt * 1.2; crateMesh.rotation.x = Math.sin(t * 1.5) * 0.15; crateGlow.material.opacity = 0.28 + Math.sin(t * 4) * 0.1; }
   gear.update(gearOn && live && S.lm && S.phase !== 'hide' ? S.lm.map(toScreen) : null, dt);
-  fxUpdate(dt); sampleLight(now);
+  mixer?.update(dt); fxUpdate(dt); sampleLight(now);
   renderer.render(scene, camera);
 
   // nişangah
@@ -750,4 +749,4 @@ Promise.all([gunReady, poseReady, sndReady]).then(() => {
 }).catch(e => { $('startMsg').textContent = 'Yükleme hatası: ' + (e?.message || e); $('soloBtn').textContent = 'HATA'; });
 
 ui(); frame();
-if (DEBUG) Object.assign(window, { __S: S, __ADS: ADS, __zones: bodyZones, __hit: hitTest, __fire: fire, __net: net, __swap: swapWeapon, __spawnCrate: spawnCrate, __crate: crateScreen, __step: onStep, __HIP: hip, __P: P, __skin: applySkin, __finish: finish, __PORT: PORT });
+if (DEBUG) Object.assign(window, { __S: S, __ADS: ADS, __zones: bodyZones, __hit: hitTest, __fire: fire, __net: net, __swap: swapWeapon, __spawnCrate: spawnCrate, __crate: crateScreen, __step: onStep, __P: P, __skin: applySkin, __finish: finish, __PORT: PORT });
