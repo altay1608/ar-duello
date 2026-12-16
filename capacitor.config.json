@@ -1,0 +1,7 @@
+{
+  "appId": "com.yalduz.duello",
+  "appName": "Duello",
+  "webDir": "public",
+  "ios": { "contentInset": "never", "backgroundColor": "#000000" },
+  "android": { "backgroundColor": "#000000" }
+}

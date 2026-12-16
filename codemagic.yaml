@@ -1,0 +1,64 @@
+# Duello: AR Laser Tag - mağaza derlemeleri (Capacitor).
+# Çalışması için Codemagic'te önceden tanımlı olması gerekenler:
+#   iOS    : App Store Connect entegrasyonu (aşağıdaki "app_store_connect" adıyla aynı) ve com.yalduz.duello için
+#            App Store dağıtım sertifikası + profili (Codemagic > Code signing identities).
+#   Android: "duello_keystore" adıyla yüklenmiş keystore; Play'e otomatik yükleme için
+#            GCLOUD_SERVICE_ACCOUNT_CREDENTIALS değişkenini içeren "google_play" grubu.
+workflows:
+  ios-release:
+    name: Duello iOS
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: codemagic
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.yalduz.duello
+      node: 20
+      xcode: latest
+    scripts:
+      - name: Bağımlılıklar
+        script: npm ci
+      - name: Oyun dosyalarını uygulamaya kopyala
+        script: npx cap sync ios
+      - name: İmzalama profillerini uygula
+        script: xcode-project use-profiles
+      - name: Derleme numarası
+        script: cd ios/App && agvtool new-version -all "$PROJECT_BUILD_NUMBER"
+      - name: Derle
+        script: xcode-project build-ipa --project ios/App/App.xcodeproj --scheme App
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false
+        submit_to_app_store: false      # incelemeye gönderme elle yapılır
+
+  android-release:
+    name: Duello Android
+    max_build_duration: 60
+    instance_type: linux_x2
+    environment:
+      android_signing:
+        - duello_keystore
+      groups:
+        - google_play
+      node: 20
+      java: 21
+    scripts:
+      - name: Bağımlılıklar
+        script: npm ci
+      - name: Oyun dosyalarını uygulamaya kopyala
+        script: npx cap sync android
+      - name: Derle
+        script: cd android && ./gradlew bundleRelease
+    artifacts:
+      - android/app/build/outputs/bundle/release/*.aab
+    publishing:
+      google_play:
+        credentials: $GCLOUD_SERVICE_ACCOUNT_CREDENTIALS
+        track: internal
+        submit_as_draft: true
