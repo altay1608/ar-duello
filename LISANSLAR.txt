@@ -5,6 +5,13 @@ AR Düello - kullanılan hazır içerikler
   Ticari kullanım serbest; yapımcı adı uygulama içinde görünür olmalı (menüde yazıyor). Dokular küçültüldü.
   Alındığı yer: github.com/mohsenheydari/three-fps
 
+Tabanca, pompalı, keskin nişancı - kollarıyla birlikte, animasyonlu (public/assets/pistol.glb, shotgun.glb, sniper.glb)
+  "FPS animations FN 502 Tactical" - Cransh (https://sketchfab.com/3d-models/fps-animations-fn-502-tactical-dad2ee1250054a63adaa81918887c0fe) - CC BY 4.0
+  "FPS Arms remington (shotgun)" - Cransh (https://sketchfab.com/3d-models/fps-arms-remington-shotgun-e68ef617fe8a48cca8610d016ffd5881) - CC BY 4.0
+  "FPS animations sniper rifle" - Cransh (https://sketchfab.com/3d-models/fps-animations-sniper-rifle-c15ae8393d824f5b929e3f69691cdd31) - CC BY 4.0
+  Cransh model sayfalarında kolların ve silah gövdelerinin başka Sketchfab yapımcılarından alındığını yazıyor; mağazaya çıkmadan önce o sayfalardaki adlar da eklenmeli.
+  Dokular küçültüldü; tabancanın malzemesi yeni biçime çevrildi.
+
 Drone (public/assets/drone.glb)
   "Recon drone" - joopjp67 (Sketchfab, https://sketchfab.com/3d-models/recon-drone-7ba93607ff9546dca81cc58d9455e83f) - CC BY 4.0
   Pervane kanatları çıkarıldı (oyunda dönen iz olarak çiziliyor), ağ ve dokular küçültüldü.

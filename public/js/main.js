@@ -145,16 +145,27 @@ const sun = new THREE.DirectionalLight(0xffffff, 2.4); sun.position.set(0.6, 1.2
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.7;
 const muzzleLight = new THREE.PointLight(0xffb060, 0, 3); camera.add(muzzleLight); muzzleLight.position.set(0.08, -0.05, -0.5);
 const gunPivot = new THREE.Group(); camera.add(gunPivot);
-const ADS = { x: -0.055, y: 0.0225, z: 0, rx: -0.087, ry: -0.087, fov: 9 };
+const ADS = { x: -0.055, y: 0.0225, z: 0, rx: -0.087, ry: -0.087, fov: 9 };   // seçili silahın nişan konumu (showRig doldurur)
+/* her silahın kendi modeli: ölçek, duruş, animasyon adları, namlu ucu, nişan konumu */
+const GUNS = {
+  ak:      { file: 'ak47.glb',    s: 0.05, p: [0.04, -0.02, 0], r: [5, 185, 0], clips: { idle: 'idle', fire: 'fire', reload: 'reload_empty' }, flash: [-0.3, -0.5, 8.6], fk: 1, body: null,
+             ads: { x: -0.055, y: 0.0225, z: 0, rx: -0.087, ry: -0.087, fov: 9 } },
+  pistol:  { file: 'pistol.glb',  s: 1, p: [0.03, -0.17, -0.04], r: [0, 180, 0], clips: { idle: 'FN_Walk', idleRate: 0.2, fire: 'FN_Shot', reload: 'FN_Reload' }, flash: [-0.065, 0.105, 0.47], fk: 0.04, body: ['material'], fit: true,
+             ads: { x: -0.095, y: 0.024, z: -0.02, rx: 0, ry: 0, fov: 5 } },
+  shotgun: { file: 'shotgun.glb', s: 1, p: [0.05, -0.23, -0.04], r: [0, 180, 0], clips: { idle: 'SG_FPS_Idle', fire: 'SG_FPS_Shot', reload: 'SG_FPS_Reload' }, flash: [-0.055, 0.165, 0.98], fk: 0.06, body: ['remington'], fit: true,
+             ads: { x: -0.11, y: 0.02, z: 0, rx: 0, ry: 0, fov: 7 } },
+  sniper:  { file: 'sniper.glb',  s: 1, p: [0.07, -0.27, -0.1], r: [0, 180, 0], clips: { idle: 'SRifle_Idle', fire: 'SRifle_Shot_nosight', reload: 'SRifle_Reload' }, flash: [-0.07, 0.16, 1.0], fk: 0.05, body: ['Rifle', 'Other'], fit: true,
+             ads: { x: -0.14, y: 0.06, z: 0.05, rx: 0, ry: 0, fov: 9 } },
+};
 const PORT = { x: 0.03, y: -0.075, z: -0.2 };            // dikey tutuşta silah hedefi kapatmasın
-let gun = null, mixer = null, flash = null; const act = {}, gunMats = [], skinCache = {};
+let gun = null, mixer = null, flash = null, act = {}, rigKey = ''; const rigs = {}, gunMats = [], skinCache = {};
 function skinTex(orig, sk) {
-  if (skinCache[sk.id]) return skinCache[sk.id];
+  const ck = sk.id + orig.uuid; if (skinCache[ck]) return skinCache[ck];
   const img = orig.image, c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d');
   x.drawImage(img, 0, 0); x.globalAlpha = 0.72; x.fillStyle = sk.color; x.fillRect(0, 0, c.width, c.height);       // boya
   x.globalAlpha = 0.6; x.globalCompositeOperation = 'overlay'; x.drawImage(img, 0, 0);                              // çizik ve detaylar geri gelsin
   const t = new THREE.CanvasTexture(c); t.flipY = orig.flipY; t.colorSpace = orig.colorSpace; t.wrapS = orig.wrapS; t.wrapT = orig.wrapT; t.channel = orig.channel; t.anisotropy = 4;
-  return (skinCache[sk.id] = t);
+  return (skinCache[ck] = t);
 }
 function applySkin(id) {
   const sk = SKINS.find(k => k.id === id) || SKINS[0];
@@ -175,23 +186,33 @@ function flashTexture() {
   x.globalAlpha = 0.9; x.beginPath(); x.arc(0, 0, 34, 0, 7); x.fill();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
-const gunReady = new Promise((res, rej) => new GLTFLoader().load('assets/ak47.glb', g => {
-  gun = g.scene; gun.scale.setScalar(0.05); gun.position.set(0.04, -0.02, 0); gun.rotation.set(rad(5), rad(185), 0);
-  gun.traverse(o => {
-    if (!o.isMesh) return; o.frustumCulled = false;
-    const m = o.material;                                    // kol ve el dışındaki malzeme silahın kendisi
-    if (m && m.map && !/arm|hand/i.test(m.name) && !gunMats.includes(m)) { m.userData.orig = { map: m.map, metal: m.metalness, rough: m.roughness }; gunMats.push(m); }
-  });
-  applySkin(P.skin);
-  gunPivot.add(gun);
-  mixer = new THREE.AnimationMixer(gun);
-  for (const c of g.animations) act[c.name] = mixer.clipAction(c);
-  act.idle?.play();
-  for (const n of ['fire', 'reload_empty']) if (act[n]) act[n].setLoop(THREE.LoopOnce, 1);
-  flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTexture(), blending: THREE.AdditiveBlending, depthTest: false, transparent: true }));
-  flash.position.set(-0.3, -0.5, 8.6); flash.scale.setScalar(2); flash.visible = false; flash.renderOrder = 5; gun.add(flash);
-  res();
-}, undefined, rej));
+function loadRig(k) {
+  const c = GUNS[k];
+  return new Promise((res, rej) => new GLTFLoader().load('assets/' + c.file, g => {
+    const root = g.scene; root.scale.setScalar(c.s); root.position.set(...c.p); root.rotation.set(rad(c.r[0]), rad(c.r[1]), rad(c.r[2])); root.visible = false;
+    root.traverse(o => {
+      if (!o.isMesh) return; o.frustumCulled = false;
+      const m = o.material, isBody = c.body ? c.body.includes(m.name) : !/arm|hand/i.test(m.name);   // kol ve el dışındaki malzeme silahın kendisi
+      if (m && m.map && isBody && !gunMats.includes(m)) { m.userData.orig = { map: m.map, metal: m.metalness, rough: m.roughness }; gunMats.push(m); }
+    });
+    gunPivot.add(root);
+    const mx = new THREE.AnimationMixer(root), a = {}, find = n => n && g.animations.find(x => x.name === n || x.name.endsWith('|' + n));
+    for (const n of ['idle', 'fire', 'reload']) { const clip = find(c.clips[n]); if (clip) a[n] = mx.clipAction(clip); }
+    if (a.idle) { a.idle.timeScale = c.clips.idleRate || 1; a.idle.play(); }
+    for (const n of ['fire', 'reload']) if (a[n]) a[n].setLoop(THREE.LoopOnce, 1);
+    const fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTexture(), blending: THREE.AdditiveBlending, depthTest: false, transparent: true }));
+    fl.position.set(...c.flash); fl.scale.setScalar(2 * c.fk); fl.visible = false; fl.renderOrder = 5; root.add(fl);
+    rigs[k] = { root, mixer: mx, act: a, flash: fl, cfg: c }; applySkin(P.skin); res();
+  }, undefined, rej));
+}
+function showRig(k) {                                    // elde görünen silahı değiştir
+  const r = rigs[k] || rigs.ak; if (!r) return;
+  for (const q in rigs) rigs[q].root.visible = rigs[q] === r;
+  gun = r.root; mixer = r.mixer; act = r.act; flash = r.flash; rigKey = rigs[k] ? k : 'ak'; Object.assign(ADS, r.cfg.ads);
+  for (const n of ['fire', 'reload']) act[n]?.stop();
+}
+const gunReady = loadRig('ak').then(() => showRig('ak'));
+for (const k of ['pistol', 'shotgun', 'sniper']) loadRig(k).catch(e => console.warn('silah modeli yüklenemedi', k, e));
 
 /* kovanlar */
 const shellGeo = new THREE.CylinderGeometry(0.0022, 0.0022, 0.011, 8), shellMat = new THREE.MeshStandardMaterial({ color: 0xc9a24a, metalness: 0.9, roughness: 0.35 });
@@ -636,8 +657,8 @@ function fire(now) {
   }
   S.bloom = Math.min(0.035, S.bloom + 0.006 * w.kick); S.kick = Math.min(2.6, w.kick);
   sfx.shot(S.w); tracer(first); ejectShell();
-  if (act.fire) act.fire.reset().play();
-  if (flash && !(w.scope && S.ads > 0.6)) { flash.visible = true; flash.material.rotation = Math.random() * 6.28; flash.scale.setScalar((1.7 + Math.random() * 1.1) * Math.min(1.5, 0.8 + w.kick * 0.2)); muzzleLight.intensity = 6; setTimeout(() => { flash.visible = false; muzzleLight.intensity = 0; }, 45); }
+  if (act.fire) { const cfg = rigs[rigKey].cfg, cd = act.fire.getClip().duration; act.fire.timeScale = cfg.fit ? Math.max(1, cd / (60 / w.rpm * 0.95)) : 1; act.fire.reset().play(); }
+  if (flash && !(w.scope && S.ads > 0.6)) { flash.visible = true; flash.material.rotation = Math.random() * 6.28; flash.scale.setScalar((1.7 + Math.random() * 1.1) * Math.min(1.5, 0.8 + w.kick * 0.2) * rigs[rigKey].cfg.fk); muzzleLight.intensity = 6; setTimeout(() => { flash.visible = false; muzzleLight.intensity = 0; }, 45); }
   buzz(w.kick);
   if (hits.length) {
     S.hits++; const head = hits.includes('head'); addXp(head ? XP.head : XP.hit, head ? 'KAFA VURUŞU' : ''); hitMarker(head); head ? sfx.head() : sfx.hit(); if (head) flashScreen(0.12);
@@ -653,7 +674,7 @@ function reload() {
   const a = A(), w = W();
   if (S.reloading || !alive() || a.ammo === w.mag || a.mags <= 0 || S.swap > 0.05) return;
   S.reloading = true; S.firing = false; sfx.reload();
-  const dur = w.reload, key = S.w, ac = act.reload_empty; S.relStart = performance.now(); S.relDur = dur * 1000;
+  const dur = w.reload, key = S.w, ac = act.reload; S.relStart = performance.now(); S.relDur = dur * 1000;
   if (ac) { ac.timeScale = ac.getClip().duration / dur; ac.reset().play(); }
   reloadT = [setTimeout(() => sfx.rack(), dur * 1000 - 260), setTimeout(() => { S.reloading = false; const b = S.inv[key]; b.mags--; b.ammo = WEAPONS[key].mag; ui(); }, dur * 1000)];
   ui();
@@ -796,7 +817,8 @@ function frame() {
 
   const asp = camera.aspect, baseFov = asp >= 1 ? 50 : THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(rad(25)) * Math.min(1.9, 1.15 / asp)));
   camera.fov = baseFov - ADS.fov * S.ads; camera.updateProjectionMatrix();
-  const t = now / 1000, idle = 1 - S.ads * 0.8, dip = Math.sin(Math.min(1, S.swap) * Math.PI) * 0.09;
+  const t = now / 1000, idle = 1 - S.ads * 0.8, dip = Math.sin(Math.min(1, S.swap) * Math.PI) * 0.26;
+  if (rigKey !== S.w && S.swap < 0.55 && rigs[S.w]) showRig(S.w);   // silah aşağı inmişken model değişir
   gunPivot.visible = !scoped;
   const pf = asp < 1 ? (1 - S.ads) * clamp((1 - asp) * 2.2, 0, 1) : 0;
   gunPivot.position.set(ADS.x * S.ads + PORT.x * pf + Math.sin(t * 1.3) * 0.0015 * idle + sway.x, ADS.y * S.ads + PORT.y * pf + Math.sin(t * 2.1) * 0.0012 * idle + sway.y - dip, ADS.z * S.ads + PORT.z * pf + S.kick * 0.012 * (1 - S.ads * 0.5));
@@ -953,4 +975,4 @@ Promise.all([gunReady, poseReady, sndReady, droneReady]).then(() => {
 }).catch(e => { $('startMsg').textContent = 'Yükleme hatası: ' + (e?.message || e); $('soloBtn').textContent = 'HATA'; });
 
 ui(); frame();
-if (DEBUG) Object.assign(window, { __S: S, __ADS: ADS, __zones: bodyZones, __hit: hitTest, __fire: fire, __net: net, __swap: swapWeapon, __spawnCrate: spawnCrate, __crate: crateScreen, __step: onStep, __range: startRange, __drones: drones, __scr: scr, __nade: throwNade, __blasts: blasts, __nadeMesh: nadeMesh, __P: P, __skin: applySkin, __finish: finish, __PORT: PORT });
+if (DEBUG) Object.assign(window, { __S: S, __ADS: ADS, __zones: bodyZones, __hit: hitTest, __fire: fire, __net: net, __swap: swapWeapon, __spawnCrate: spawnCrate, __crate: crateScreen, __step: onStep, __range: startRange, __drones: drones, __scr: scr, __nade: throwNade, __rigs: rigs, __GUNS: GUNS, __showRig: showRig, __blasts: blasts, __nadeMesh: nadeMesh, __P: P, __skin: applySkin, __finish: finish, __PORT: PORT });
