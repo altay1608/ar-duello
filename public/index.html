@@ -111,6 +111,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;overscroll-behavi
 #arrow{top:50%;font-size:26px;font-weight:900;opacity:0;transition:opacity .2s;transform:translateY(-50%)}
 #arrow.l{left:max(40px,env(safe-area-inset-left));opacity:1}#arrow.r{right:max(60px,env(safe-area-inset-right));opacity:1}
 #arrow small{display:block;font-size:9px;letter-spacing:.14em}
+#crateLbl{transform:translateX(-50%);font-size:10px;font-weight:800;letter-spacing:.14em;white-space:nowrap;opacity:0;transition:opacity .2s;padding:3px 8px;border-radius:999px;background:rgba(0,0,0,.45)}
 #dark{inset:0;background:#000;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;pointer-events:auto}
 #dark.on{display:flex}#dark b{font-size:20px;letter-spacing:.18em}#dark span{font-size:44px;font-weight:900;font-variant-numeric:tabular-nums}
 #role{left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);font-size:11px;letter-spacing:.16em;font-weight:800;opacity:.9;white-space:nowrap}
@@ -168,6 +169,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;overscroll-behavi
   <div id="wname" class="sh">AK-47</div>
   <div id="ehp"><span id="ehpName" class="sh"></span><div><i></i></div></div>
   <div id="arrow" class="sh"></div>
+  <div id="crateLbl" class="sh"></div>
   <div id="role" class="sh"></div>
   <div id="cross"><b class="d"></b><b class="l"></b><b class="r"></b><b class="u"></b><b class="w"></b></div>
   <svg id="relRing" viewBox="0 0 64 64"><circle class="bg" cx="32" cy="32" r="28"/><circle id="relArc" cx="32" cy="32" r="28" stroke-dasharray="175.9" stroke-dashoffset="175.9"/></svg>

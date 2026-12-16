@@ -208,8 +208,21 @@ function onOrient(e) {
   devQ.multiply(_q0.setFromAxisAngle(_z, -rad(screen.orientation?.angle ?? window.orientation ?? 0)));
 }
 async function initGyro() {
-  try { if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) { if (await DeviceOrientationEvent.requestPermission() !== 'granted') return; } } catch (_) { return; }
-  addEventListener('deviceorientation', onOrient);
+  try {
+    const asks = [];                                       // iOS: iki izin de dokunuş anında istenmeli
+    if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) asks.push(DeviceOrientationEvent.requestPermission());
+    if (typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission) asks.push(DeviceMotionEvent.requestPermission());
+    if ((await Promise.all(asks)).some(r => r !== 'granted')) return;
+  } catch (_) { return; }
+  addEventListener('deviceorientation', onOrient); addEventListener('devicemotion', onMotion);
+}
+/* adım sayar: yürürken telefon her adımda hafifçe sarsılır */
+let gAvg = 9.8, stepAt = 0, stepArmed = true;
+function onMotion(e) {
+  const a = e.accelerationIncludingGravity; if (!a || a.x == null) return;
+  const m = Math.hypot(a.x, a.y, a.z); gAvg += (m - gAvg) * 0.08; const d = m - gAvg, now = performance.now();
+  if (d > 1.3 && stepArmed && now - stepAt > 300) { stepAt = now; stepArmed = false; onStep(); }
+  if (d < 0.3) stepArmed = true;
 }
 const world = new THREE.Group(); camera.add(world);
 const gear = createGear(camera);                          // rakibin üstündeki kask, maske, yelek
@@ -234,16 +247,29 @@ function spawnCrate(c) {
   const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(devQ); fwd.y = 0; if (fwd.lengthSq() < 1e-4) fwd.set(0, 0, -1); fwd.normalize();
   const yaw = gyro ? c.yaw : clamp(c.yaw, -16, 16), pitch = gyro ? c.pitch : clamp(c.pitch, -6, 8);
   const dir = fwd.applyAxisAngle(_up, rad(-yaw)); dir.y = Math.tan(rad(pitch)); dir.normalize();
-  crateMesh.position.copy(dir.multiplyScalar(4.2)); crateMesh.material.map = crateTexes[c.kind]; crateMesh.material.needsUpdate = true;
-  crateGlow.material.color.set(c.kind === 'hp' ? 0xff6060 : 0xffd060); crateMesh.visible = true; S.crate = c;
-  toast(c.kind === 'hp' ? 'CAN KUTUSU DÜŞTÜ · VUR VE AL' : 'MERMİ KUTUSU DÜŞTÜ · VUR VE AL', 2600); sfx.good();
+  crateDir.copy(dir); crateShown = CRATE_START; crateMesh.position.copy(dir).multiplyScalar(CRATE_START); crateMesh.material.map = crateTexes[c.kind]; crateMesh.material.needsUpdate = true;
+  crateGlow.material.color.set(c.kind === 'hp' ? 0xff6060 : 0xffd060); crateMesh.visible = true; S.crate = { ...c, dist: CRATE_START };
+  toast((c.kind === 'hp' ? 'CAN' : 'MERMİ') + ' KUTUSU DÜŞTÜ · YANINA GİT YA DA VUR', 2800); sfx.good();
 }
-function removeCrate() { S.crate = null; crateMesh.visible = false; $('arrow').className = 'sh'; }
+function removeCrate() { S.crate = null; crateMesh.visible = false; $('arrow').className = 'sh'; $('crateLbl').style.opacity = 0; }
+const CRATE_START = 4.2, STEP_M = 0.65, CRATE_REACH = 1.0; const crateDir = new THREE.Vector3(0, 0, -1); let crateShown = CRATE_START;
+function collectCrate(now = performance.now()) {
+  if (!S.crate) return;
+  if (S.net) { if (!S.crate.asked) { S.crate.asked = true; net.send({ t: 'pickup', id: S.crate.id }); } return; }
+  const k = S.crate.kind; removeCrate(); if (k === 'hp') S.hp = Math.min(S.maxHp, S.hp + 150); grantCrate(k, true); S.crateNext = now + 25000; ui();
+}
+/* kutuya dönükken atılan her adım onu yaklaştırır; yanına varınca alınır */
+function onStep() {
+  if (!S.crate || !S.running || S.paused || !alive()) return;
+  const p = crateScreen(); if (!p || p.ang > 0.5) return;
+  S.crate.dist = Math.max(0.6, S.crate.dist - STEP_M); tone(520, 0.05, { gain: 0.08 });
+  if (S.crate.dist <= CRATE_REACH) collectCrate();
+}
 function crateScreen() {
   if (!S.crate) return null;
   const v = crateMesh.getWorldPosition(new THREE.Vector3()), cs = v.clone().applyMatrix4(camera.matrixWorldInverse);
   v.project(camera);
-  return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, front: cs.z < 0, side: cs.x };
+  return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, front: cs.z < 0, side: cs.x, ang: Math.acos(clamp(-cs.z / (cs.length() || 1), -1, 1)) };
 }
 function grantCrate(kind, mine) {
   if (mine) { addXp(XP.crate, 'KUTU'); if (kind === 'ammo') { for (const k of WKEYS) S.inv[k].mags++; toast('+1 ŞARJÖR', 1800); } else toast('+150 CAN', 1800); sfx.good(); }
@@ -417,7 +443,7 @@ function fire(now) {
   for (let i = 0; i < w.pellets; i++) {
     const ang = Math.random() * 6.2832, r = Math.sqrt(Math.random()) * spreadPx(), pt = { x: c.x + Math.cos(ang) * r, y: c.y + Math.sin(ang) * r };
     if (i === 0) first = pt;
-    if (cs && cs.front && dist(pt, cs) < shortSide() * 0.085 * zoom) crateHit = true;
+    if (cs && cs.front && dist(pt, cs) < shortSide() * 0.085 * zoom * CRATE_START / S.crate.dist) crateHit = true;
     const canHit = S.net ? S.eAlive : now > S.enemyDownUntil;
     const zone = canHit ? hitTest(pt) : null;
     if (zone) { hits.push(zone); dmgNumber(pt, w.dmg[zone], zone); sparks(pt, zone === 'head'); }
@@ -432,7 +458,7 @@ function fire(now) {
     if (!S.net) { S.ehp -= hits.reduce((s, z) => s + w.dmg[z], 0); if (S.ehp <= 0) botDown(now); }
   }
   if (S.net) net.send({ t: 'shot', w: S.w, hits });
-  if (crateHit && S.crate) { if (S.net) net.send({ t: 'pickup', id: S.crate.id }); else { const k = S.crate.kind; removeCrate(); if (k === 'hp') S.hp = Math.min(S.maxHp, S.hp + 150); grantCrate(k, true); S.crateNext = now + 25000; } }
+  if (crateHit) collectCrate(now);
   if (a.ammo === 0 && a.mags > 0) setTimeout(reload, 260);
   ui();
 }
@@ -578,7 +604,7 @@ function frame() {
   const pf = asp < 1 ? (1 - S.ads) * clamp((1 - asp) * 2.2, 0, 1) : 0;
   gunPivot.position.set(ADS.x * S.ads + PORT.x * pf + Math.sin(t * 1.3) * 0.0015 * idle + sway.x, ADS.y * S.ads + PORT.y * pf + Math.sin(t * 2.1) * 0.0012 * idle + sway.y - dip, ADS.z * S.ads + PORT.z * pf + S.kick * 0.012 * (1 - S.ads * 0.5));
   gunPivot.rotation.set(S.kick * 0.035 * (1 - S.ads * 0.5) + ADS.rx * S.ads + dip * 3, ADS.ry * S.ads - sway.x * 2, 0);
-  if (S.crate) { crateMesh.rotation.y += dt * 1.2; crateMesh.rotation.x = Math.sin(t * 1.5) * 0.15; crateGlow.material.opacity = 0.28 + Math.sin(t * 4) * 0.1; }
+  if (S.crate) { crateShown += (S.crate.dist - crateShown) * Math.min(1, dt * 6); crateMesh.position.copy(crateDir).multiplyScalar(crateShown); crateMesh.rotation.y += dt * 1.2; crateMesh.rotation.x = Math.sin(t * 1.5) * 0.15; crateGlow.material.opacity = 0.28 + Math.sin(t * 4) * 0.1; }
   gear.update(gearOn && live && S.lm && S.phase !== 'hide' ? S.lm.map(toScreen) : null, dt);
   mixer?.update(dt); fxUpdate(dt); sampleLight(now);
   renderer.render(scene, camera);
@@ -605,7 +631,12 @@ function frame() {
   }
   // kutu oku
   const ar = $('arrow');
-  if (S.crate && live) { const p = crateScreen(), on = p.front && p.x > 30 && p.x < innerWidth - 30 && p.y > 0 && p.y < innerHeight; ar.className = 'sh' + (on ? '' : p.side < 0 ? ' l' : ' r'); ar.innerHTML = on ? '' : (p.side < 0 ? '◀' : '▶') + '<small>KUTU</small>'; }
+  if (S.crate && live) {
+    const p = crateScreen(), on = p.front && p.x > 30 && p.x < innerWidth - 30 && p.y > 0 && p.y < innerHeight, m = Math.max(1, Math.round(S.crate.dist)), lb = $('crateLbl');
+    ar.className = 'sh' + (on ? '' : p.side < 0 ? ' l' : ' r'); ar.innerHTML = on ? '' : (p.side < 0 ? '◀' : '▶') + `<small>KUTU · ${m} m</small>`;
+    lb.style.opacity = on ? 1 : 0;
+    if (on) { lb.style.left = p.x + 'px'; lb.style.top = (p.y + shortSide() * 0.11 * CRATE_START / crateShown) + 'px'; lb.textContent = `${S.crate.kind === 'hp' ? 'CAN' : 'MERMİ'} · ${m} m`; }
+  }
   // süre + saklambaç karartması
   if (S.net) {
     S.left = Math.max(0, S.left - rawDt * 1000); $('timer').textContent = fmt(S.left / 1000);
@@ -718,4 +749,4 @@ Promise.all([gunReady, poseReady, sndReady]).then(() => {
 }).catch(e => { $('startMsg').textContent = 'Yükleme hatası: ' + (e?.message || e); $('soloBtn').textContent = 'HATA'; });
 
 ui(); frame();
-if (DEBUG) Object.assign(window, { __S: S, __ADS: ADS, __zones: bodyZones, __hit: hitTest, __fire: fire, __net: net, __swap: swapWeapon, __spawnCrate: spawnCrate, __crate: crateScreen, __P: P, __skin: applySkin, __finish: finish, __PORT: PORT });
+if (DEBUG) Object.assign(window, { __S: S, __ADS: ADS, __zones: bodyZones, __hit: hitTest, __fire: fire, __net: net, __swap: swapWeapon, __spawnCrate: spawnCrate, __crate: crateScreen, __step: onStep, __P: P, __skin: applySkin, __finish: finish, __PORT: PORT });
