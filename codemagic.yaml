@@ -39,13 +39,11 @@ workflows:
 
   android-release:
     name: Duello Android
-    max_build_duration: 60
-    instance_type: linux_x2
+    max_build_duration: 30
+    instance_type: mac_mini_m2
     environment:
       android_signing:
-        - duello_keystore
-      groups:
-        - google_play
+        - apartman_keystore        # yükleme anahtarı; Play uygulama imzasını kendi tutar
       node: 24
       java: 21
     scripts:
@@ -54,14 +52,9 @@ workflows:
       - name: Oyun dosyalarını uygulamaya kopyala
         script: npx cap sync android
       - name: Derle
-        script: cd android && ./gradlew bundleRelease
+        script: cd android && chmod +x gradlew && ./gradlew bundleRelease
     artifacts:
       - android/app/build/outputs/bundle/release/*.aab
-    publishing:
-      google_play:
-        credentials: $GCLOUD_SERVICE_ACCOUNT_CREDENTIALS
-        track: internal
-        submit_as_draft: true
 
   # İmza gerektirmeyen deneme: proje Codemagic'te derleniyor mu, telefona kurulabilir APK çıkıyor mu?
   android-debug:
