@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/three/loaders/GLTFLoader.js';
 import { RoomEnvironment } from '../vendor/three/environments/RoomEnvironment.js';
+import { createGear } from './gear.js';
 
 const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
@@ -198,6 +199,8 @@ async function initGyro() {
   addEventListener('deviceorientation', onOrient);
 }
 const world = new THREE.Group(); camera.add(world);
+const gear = createGear(camera);                          // rakibin üstündeki kask, maske, yelek
+let gearOn = true; try { gearOn = localStorage.getItem('ard_gear') !== '0'; } catch (_) {}
 const sway = { x: 0, y: 0 };
 
 /* ================= ikmal kutusu ================= */
@@ -255,7 +258,7 @@ function toScreen(l) {
   const Wd = innerWidth, Hd = innerHeight, vw = video.videoWidth || 1280, vh = video.videoHeight || 720;
   const s = Math.max(Wd / vw, Hd / vh), dw = vw * s, dh = vh * s;
   const x0 = (Wd - dw) / 2 + l.x * dw, y0 = (Hd - dh) / 2 + l.y * dh;
-  return { x: Wd / 2 + (x0 - Wd / 2) * zoom, y: Hd / 2 + (y0 - Hd / 2) * zoom, v: l.visibility ?? 1 };
+  return { x: Wd / 2 + (x0 - Wd / 2) * zoom, y: Hd / 2 + (y0 - Hd / 2) * zoom, z: (l.z || 0) * dw * zoom, v: l.visibility ?? 1 };
 }
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, v: Math.min(a.v, b.v) });
@@ -562,6 +565,7 @@ function frame() {
   gunPivot.position.set(ADS.x * S.ads + Math.sin(t * 1.3) * 0.0015 * idle + sway.x, ADS.y * S.ads + Math.sin(t * 2.1) * 0.0012 * idle + sway.y - dip, ADS.z * S.ads + S.kick * 0.012 * (1 - S.ads * 0.5));
   gunPivot.rotation.set(S.kick * 0.035 * (1 - S.ads * 0.5) + ADS.rx * S.ads + dip * 3, ADS.ry * S.ads - sway.x * 2, 0);
   if (S.crate) { crateMesh.rotation.y += dt * 1.2; crateMesh.rotation.x = Math.sin(t * 1.5) * 0.15; crateGlow.material.opacity = 0.28 + Math.sin(t * 4) * 0.1; }
+  gear.update(gearOn && live && S.lm && S.phase !== 'hide' ? S.lm.map(toScreen) : null, dt);
   mixer?.update(dt); fxUpdate(dt); sampleLight(now);
   renderer.render(scene, camera);
 
@@ -688,6 +692,8 @@ function renderArmory() {
 }
 $('armoryBtn').addEventListener('click', () => { renderArmory(); $('start').hidden = true; $('armory').hidden = false; });
 $('armoryBack').addEventListener('click', () => { $('armory').hidden = true; $('start').hidden = false; });
+$('gearOpt').checked = gearOn;
+$('gearOpt').addEventListener('change', e => { gearOn = e.target.checked; try { localStorage.setItem('ard_gear', gearOn ? '1' : '0'); } catch (_) {} });
 renderProfile();
 
 Promise.all([gunReady, poseReady, sndReady]).then(() => {
