@@ -368,7 +368,10 @@ function dronesUpdate(dt, now) {
 
 /* ================= bomba ve flaş bombası =================
    Nişangahın olduğu yere atılır; patlama alanındaki herkes etkilenir. */
-const nadeMesh = new THREE.Group(), nadeModel = {}; nadeMesh.visible = false; camera.add(nadeMesh); let nade = null;
+const FLOOR = -1.35, NADE_R = 0.09, NADE_BIG = 3.2;      // zemin: telefonun ~1,35 m altı; bomba uzaktan seçilsin diye biraz iri çizilir
+const nadeMesh = new THREE.Group(), nadeModel = {}; nadeMesh.visible = false; nadeMesh.scale.setScalar(NADE_BIG); world.add(nadeMesh); let nade = null;
+const nadeShadow = new THREE.Mesh(new THREE.CircleGeometry(0.2, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false }));
+nadeShadow.rotation.x = -Math.PI / 2; nadeShadow.visible = false; world.add(nadeShadow);
 for (const [k, file, h] of [['nade', 'm67.glb', 0.085], ['flash', 'm84.glb', 0.12]]) new GLTFLoader().load('assets/' + file, g => {   // M67 el bombası, M84 flaş bombası
   const m = g.scene, b = new THREE.Box3().setFromObject(m), sz = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3()), sc = h / sz.y, w = new THREE.Group();
   m.scale.setScalar(sc); m.position.copy(c).multiplyScalar(-sc); m.traverse(o => { if (o.isMesh) o.frustumCulled = false; }); w.add(m); w.visible = false; nadeMesh.add(w); nadeModel[k] = w;
@@ -403,34 +406,49 @@ const _np = new THREE.Vector3();
 function throwNade(kind) {
   if (nade || !alive() || S.paused || !canShoot() || S.away) return;
   const left = kind === 'flash' ? 'flashes' : 'nades'; if (S[left] <= 0) { sfx.dry(); return; }
-  S[left]--; nade = { kind, t: 0 }; for (const k in nadeModel) nadeModel[k].visible = k === kind; nadeMesh.rotation.set(0.4, 0, 0.3); nadeMesh.visible = true;
+  camera.updateMatrixWorld(); world.updateMatrixWorld();
+  const p = world.worldToLocal(camera.localToWorld(new THREE.Vector3(-0.16, -0.1, -0.35))), f = world.worldToLocal(camera.localToWorld(new THREE.Vector3(0, 0, -1))).normalize();
+  S[left]--; nade = { kind, t: 0, fuse: 2.0, p, v: f.multiplyScalar(5.0).add(new THREE.Vector3(0, 2.5, 0)), spin: 12, hits: 0 };   // elden çıkar: ileri 6 m/sn + yukarı
+  for (const k in nadeModel) nadeModel[k].visible = k === kind; nadeMesh.rotation.set(0.4, 0, 0.3); nadeMesh.position.copy(p); nadeMesh.visible = true; nadeShadow.visible = true;
   tone(2400, 0.05, { type: 'square', gain: 0.05 }); tone(1500, 0.07, { type: 'triangle', gain: 0.07, at: 0.06 });   // pim ve kaşık
   noise(0.12, { gain: 0.2, lp: 1800 }); buzz(1); ui();
 }
-function inBlast(R) {                                    // rakibin gövdesi ya da kafası patlama alanında mı
+function inBlast(R, c) {                                    // rakibin gövdesi ya da kafası patlama alanında mı
   if (DEBUG && S.forceZone) return S.forceZone !== 'miss';
-  const z = bodyZones(), c = { x: innerWidth / 2, y: innerHeight / 2 }; if (!z) return false;
+  const z = bodyZones(); if (!z) return false;
   return (z.torso && segDist(c, z.torso.a, z.torso.b) <= R + z.torso.r) || (z.head && dist(c, z.head.c) <= R + z.head.r);
 }
 function explode(kind) {
-  const c = { x: innerWidth / 2, y: innerHeight / 2 }, R = shortSide() * 0.3, now = performance.now(), b = document.createElement('div');
-  camera.updateMatrixWorld(); world.updateMatrixWorld(); blastAt(world.worldToLocal(camera.localToWorld(_np.set(0, 0, -5.85))).clone(), 0.55, kind);
+  camera.updateMatrixWorld(); world.updateMatrixWorld();   // patlama bombanın durduğu yerde olur; etki alanı ~2,4 m
+  const c = scr(nadeMesh), now = performance.now(), R = clamp(2.4 / (Math.max(0.5, c.d) * 2 * Math.tan(rad(camera.fov / 2))) * innerHeight, shortSide() * 0.2, shortSide() * 0.55);
+  blastAt(_np.copy(nadeMesh.position).setY(nadeMesh.position.y + 0.25).clone(), kind === 'flash' ? 0.55 : 0.8, kind);
   S.kick = 2.6; buzz(3);
   if (kind === 'flash') { tone(3200, 0.5, { gain: 0.12, to: 2600 }); noise(0.2, { gain: 0.5, lp: 6000 }); noise(0.35, { gain: 0.7, lp: 900 }); flashScreen(0.65); }
   else { noise(0.5, { gain: 1, lp: 420 }); noise(0.12, { gain: 0.8, lp: 5000 }); noise(1.6, { gain: 0.6, lp: 160 }); tone(90, 0.5, { gain: 0.7, to: 30 }); tone(48, 0.9, { gain: 0.5, to: 24 }); sparks(c, true); flashScreen(0.18); }
   if (S.mode === 'range') {
-    for (const d of [...drones]) { const p = droneScreen(d); if (!p.front || dist(c, p) > R + p.r) continue; if (kind === 'flash') { d.charge = 0; d.eye.material.opacity = 0; d.nextFire = now + 4500; } else droneDamage(d, 150, p); }
+    for (const d of [...drones]) { const p = droneScreen(d); if (!c.front || !p.front || dist(c, p) > R + p.r) continue; if (kind === 'flash') { d.charge = 0; d.eye.material.opacity = 0; d.nextFire = now + 4500; } else droneDamage(d, 150, p); }
     return;
   }
-  const up = S.net ? S.eAlive : now > S.enemyDownUntil; if (!up || !inBlast(R)) return;
+  const up = S.net ? S.eAlive : now > S.enemyDownUntil; if (!c.front || !up || !inBlast(R, c)) return;
   if (kind === 'flash') { toast('RAKİP KÖR OLDU', 1500); if (S.net) net.send({ t: 'flash' }); else S.botNext = now + 5000; return; }
   const dmg = WEAPONS.grenade.dmg.torso; S.hits++; hitMarker(true); dmgNumber(c, dmg, 'head');
   if (S.net) net.send({ t: 'shot', w: 'grenade', hits: ['torso'] }); else { S.ehp -= dmg; if (S.ehp <= 0) botDown(now); }
 }
-function nadeUpdate(dt) {
-  if (!nade) return; nade.t += dt / 0.65; const k = Math.min(1, nade.t);
-  nadeMesh.position.set(0.12 * (1 - k), -0.16 + 0.16 * k + Math.sin(k * Math.PI) * 0.5, -0.35 - 5.5 * k); nadeMesh.scale.setScalar(1 + k * 3); nadeMesh.rotation.x += dt * 11; nadeMesh.rotation.z += dt * 4;
-  if (k >= 1) { nadeMesh.visible = false; const kind = nade.kind; nade = null; explode(kind); ui(); }
+function nadeUpdate(dt) {                               // gerçek atış: yay çizer, yere çarpar, seker, yuvarlanır, fitil bitince patlar
+  if (!nade) return; const n = nade; n.t += dt;
+  for (let left = Math.min(dt, 0.1); left > 0; left -= 0.016) {
+    const h = Math.min(0.016, left); n.v.y -= 9.8 * h; n.p.addScaledVector(n.v, h);
+    if (n.p.y < FLOOR + NADE_R) {
+      n.p.y = FLOOR + NADE_R;
+      if (n.v.y < -0.7) {                                // sekme: hızın bir kısmı gider
+        const hard = Math.min(1, -n.v.y / 5); n.v.y *= -0.42; n.v.x *= 0.52; n.v.z *= 0.52; n.spin *= 0.55; n.hits++;
+        tone(n.kind === 'flash' ? 1900 : 1300, 0.05, { type: 'triangle', gain: 0.12 * hard + 0.03 }); noise(0.06, { gain: 0.35 * hard + 0.05, lp: 2600 }); if (n.hits === 1) buzz(1);
+      } else { n.v.y = 0; const fr = Math.max(0, 1 - h * 3.4); n.v.x *= fr; n.v.z *= fr; n.spin = Math.hypot(n.v.x, n.v.z) * 6; }   // yuvarlanma
+    }
+  }
+  nadeMesh.position.copy(n.p); nadeMesh.rotation.x += dt * n.spin; nadeMesh.rotation.z += dt * n.spin * 0.35;
+  nadeShadow.position.set(n.p.x, FLOOR + 0.01, n.p.z); nadeShadow.material.opacity = 0.4 / (1 + (n.p.y - FLOOR) * 1.5);
+  if (n.t >= n.fuse) { nadeMesh.visible = false; nadeShadow.visible = false; nade = null; explode(n.kind); ui(); }
 }
 function blinded() {                                     // rakibin flaş bombası
   const f = $('flash'); f.style.transition = 'none'; f.style.opacity = 1; void f.offsetWidth; f.style.transition = 'opacity 2.6s ease-in'; f.style.opacity = 0;
@@ -667,7 +685,7 @@ function botTick(now) {
 function resetState() {
   clearTimeout(reloadT[0]); clearTimeout(reloadT[1]);
   Object.assign(S, { xp: 0, streak: 0, paused: false, dead: false, kills: 0, eKills: 0, shots: 0, hits: 0, time: 0, reloading: false, firing: false, aiming: false, bloom: 0, enemyDownUntil: 0, eAlive: true, phase: 'fight', role: null, w: 'ak', swap: 0, away: false, darkSince: 0 });
-  resetInv(); buildAmmoBar(); removeCrate(); clearDrones(); S.score = 0; S.wave = 0; S.nades = 2; S.flashes = 2; nade = null; nadeMesh.visible = false; clearBlasts(); $('threat').className = 'sh'; $('vig').style.opacity = 0; $('dark').classList.remove('on');
+  resetInv(); buildAmmoBar(); removeCrate(); clearDrones(); S.score = 0; S.wave = 0; S.nades = 2; S.flashes = 2; nade = null; nadeMesh.visible = false; nadeShadow.visible = false; clearBlasts(); $('threat').className = 'sh'; $('vig').style.opacity = 0; $('dark').classList.remove('on');
 }
 function startSolo() {
   resetState(); Object.assign(S, { net: false, mode: 'solo', maxHp: BOT.playerHp, hp: BOT.playerHp, emax: BOT.enemyHp, ehp: BOT.enemyHp, botNext: performance.now() + 3000, crateNext: performance.now() + 15000 });
