@@ -149,6 +149,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;overscroll-behavi
 .skin span{font-size:11px;font-weight:800;letter-spacing:.1em}.skin small{font-size:9px;color:#8d98a8}
 .skin.on{border-color:#ffd84a}.skin.on small{color:#ffd84a}.skin.lock{opacity:.45}
 @media (max-height:420px){.scr{gap:9px;padding:12px}.scr h1{font-size:24px}.scr p{font-size:12px}#codeBig{font-size:38px}.go{padding:11px 30px}}
+@media (max-width:520px){#toast{top:max(50px,calc(env(safe-area-inset-top) + 42px))}#feed{top:max(82px,calc(env(safe-area-inset-top) + 74px))}}
 @media (prefers-reduced-motion:reduce){#vig.pulse,#warn.on{animation:none}}
 </style>
 </head>
@@ -202,6 +203,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;overscroll-behavi
     <input id="codeInp" class="inp code" inputmode="numeric" maxlength="4" placeholder="KOD" autocomplete="off">
     <button id="joinBtn" class="go sec sm" disabled>KATIL</button>
   </div>
+  <small style="font-size:10px;opacity:.7">AK-47 modeli: kursat_sokmen (CC BY 4.0)</small>
   <small id="startMsg">Kamera izni istenecek. Görüntü telefondan dışarı çıkmaz, her şey cihazda işlenir.</small>
 </div>
 <div id="armory" class="scr" hidden>

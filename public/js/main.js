@@ -59,7 +59,7 @@ const streakText = () => STREAK[Math.min(S.streak, STREAK.length - 1)];
 
 /* ================= ses ================= */
 let AC = null; const BUF = {}, rawSnd = {};
-const SND = { shot: 'assets/shot.mp3', reload: 'assets/weapon_change.mp3', hurt: 'assets/enemy_hurt.mp3', down: 'assets/enemy_destroy.mp3' };
+const SND = { reload: 'assets/weapon_change.mp3', hurt: 'assets/enemy_hurt.mp3', down: 'assets/enemy_destroy.mp3' };
 const sndReady = Promise.all(Object.entries(SND).map(async ([k, u]) => { rawSnd[k] = await (await fetch(u)).arrayBuffer(); }));
 async function initAudio() {
   if (AC) { AC.resume(); return; }
@@ -92,10 +92,14 @@ function noise(dur, { gain = 0.3, lp = 900, at = 0 } = {}) {
   s.connect(f); f.connect(g); g.connect(AC.destination); s.start(AC.currentTime + at);
 }
 const sfx = {
-  shot(k) {
-    const w = WEAPONS[k]; play('shot', { gain: 0.9, rate: w.rate * (0.97 + Math.random() * 0.06) });
-    if (k === 'shotgun') { noise(0.28, { gain: 0.7, lp: 650 }); sfx.rack(0.32); }
-    if (k === 'sniper') { noise(0.55, { gain: 0.6, lp: 480 }); tone(90, 0.35, { gain: 0.3, to: 40 }); sfx.rack(0.45); }
+  /* ateş sesi kodla üretilir (hazır ses dosyası yok): keskin çatırtı + gövde + alçak vuruş + yankı */
+  shot(k, g = 1) {
+    const w = WEAPONS[k], big = k === 'shotgun' ? 1.5 : k === 'sniper' ? 1.7 : k === 'pistol' ? 0.75 : 1, r = 0.95 + Math.random() * 0.1;
+    noise(0.03, { gain: 0.9 * g, lp: 9000 });                                             // çatırtı
+    noise(0.14 * big, { gain: 0.7 * g * Math.min(1.3, big), lp: (k === 'pistol' ? 2600 : 1500) * r });   // gövde
+    tone(170 * r / big, 0.12 * big, { gain: 0.5 * g, to: 45 });                           // alçak vuruş
+    noise(0.32 * big, { gain: 0.16 * g * big, lp: 520, at: 0.03 });                       // oda yankısı
+    if (g === 1 && (k === 'shotgun' || k === 'sniper')) sfx.rack(k === 'shotgun' ? 0.32 : 0.45);
   },
   rack(at = 0) { noise(0.05, { gain: 0.3, lp: 3000, at }); tone(240, 0.06, { type: 'square', gain: 0.07, at }); noise(0.05, { gain: 0.25, lp: 2500, at: at + 0.12 }); },
   dry() { tone(1800, 0.03, { type: 'square', gain: 0.08 }); noise(0.04, { gain: 0.15, lp: 4000 }); },
@@ -104,7 +108,7 @@ const sfx = {
   reload() { play('reload', { gain: 0.9 }); },
   swap() { play('reload', { gain: 0.6, rate: 1.4 }); },
   down() { play('down', { gain: 0.8 }); },
-  incoming(k = 'ak') { play('shot', { gain: 0.3, rate: WEAPONS[k].rate * 0.85, lp: 1400 }); },
+  incoming(k = 'ak') { sfx.shot(k, 0.3); },
   hurt() { noise(0.18, { gain: 0.55, lp: 500 }); tone(110, 0.2, { gain: 0.35, to: 55 }); },
   good() { tone(880, 0.08, { gain: 0.14 }); tone(1320, 0.12, { gain: 0.14, at: 0.08 }); },
   beat() { tone(62, 0.12, { gain: 0.5, to: 40 }); tone(58, 0.14, { gain: 0.4, to: 38, at: 0.22 }); },

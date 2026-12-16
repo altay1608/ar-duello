@@ -1,16 +1,15 @@
 AR Düello - kullanılan hazır içerikler
 
-3B silah + kollar (assets/ak47.glb)
+3B silah + kollar (public/assets/ak47.glb)
   "Ak47" - kursat_sokmen (Sketchfab, https://skfb.ly/6UEL9) - CC BY 4.0
-  Ticari kullanım serbest, uygulama içinde yazar adı belirtilmeli. Dokular küçültüldü.
+  Ticari kullanım serbest; yapımcı adı uygulama içinde görünür olmalı (menüde yazıyor). Dokular küçültüldü.
   Alındığı yer: github.com/mohsenheydari/three-fps
-
-Ateş sesi (assets/shot.mp3)
-  github.com/mohsenheydari/three-fps deposundan (depo MIT lisanslı).
-  Sesin asıl kaynağı depoda yazmıyor: mağazaya çıkmadan önce lisansı net bir sesle değiştirilmeli.
 
 Şarjör, isabet, eleme sesleri (weapon_change / enemy_hurt / enemy_destroy)
   Kenney "Starter Kit FPS" - CC0 (github.com/KenneyNL/Starter-Kit-FPS)
+
+Ateş sesleri
+  Oyunun içinde kodla üretiliyor, hazır ses dosyası yok.
 
 Kütüphaneler
   three.js (MIT), MediaPipe Pose (Apache 2.0)

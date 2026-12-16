@@ -46,4 +46,3 @@ maç dışı ve saklanma aşamasındaki atışları reddeder.
 
 - Tabanca, pompalı ve keskin nişancı şimdilik AK-47 modelini gösterir; kendi modelleri gelince `main.js` içinde silaha göre model yüklenecek.
 - 2 oyuncu sınırı var. 3+ oyuncuda "kimi vurdum" ayrımı için oyuncuya özel işaret (renkli bant vb.) gerekir.
-- Ateş sesinin lisansı net değil (bkz. LISANSLAR.txt).
