@@ -44,11 +44,12 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;overscroll-behavi
 #cross .d{width:3px;height:3px;left:-1.5px;top:-1.5px;border-radius:50%}
 #cross .l,#cross .r{height:2px;width:9px;top:-1px}
 #cross .u,#cross .w{width:2px;height:9px;left:-1px}
-#hitm{left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;opacity:0}
-#hitm:before,#hitm:after{content:"";position:absolute;left:12px;top:0;width:2px;height:26px;background:#fff;box-shadow:0 0 3px #000;transform:rotate(45deg);
+#hitm{left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;opacity:0;scale:1.5}
+#hitm:before,#hitm:after{content:"";position:absolute;left:11.5px;top:0;width:3px;height:26px;background:#fff;box-shadow:0 0 3px #000;transform:rotate(45deg);
   -webkit-mask:linear-gradient(#000 0 30%,transparent 30% 70%,#000 70%);mask:linear-gradient(#000 0 30%,transparent 30% 70%,#000 70%)}
 #hitm:after{transform:rotate(-45deg)}
-#hitm.on{animation:hm .22s ease-out}
+#hitm.on{animation:hm .32s ease-out}
+#hitm.kill{scale:2.4}#hitm.kill.on{animation:hm .6s ease-out}#hitm.kill:before,#hitm.kill:after{background:#ff2a2a;box-shadow:0 0 8px #ff2a2a}
 #hitm.hs:before,#hitm.hs:after{background:#ff4848}
 @keyframes hm{0%{opacity:1;transform:scale(.7)}100%{opacity:0;transform:scale(1.25)}}
 #warn{left:50%;top:calc(50% + 46px);transform:translateX(-50%);font-size:11px;letter-spacing:.18em;font-weight:800;color:#ffcf3a;opacity:0;white-space:nowrap}
@@ -86,6 +87,15 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;overscroll-behavi
 #relBtn{right:max(128px,calc(env(safe-area-inset-right) + 114px));bottom:max(96px,calc(env(safe-area-inset-bottom) + 84px));width:46px;height:46px;font-size:18px;letter-spacing:0}
 /* vurulma */
 #vig{inset:0;background:radial-gradient(ellipse at center,rgba(255,0,0,0) 35%,rgba(200,0,0,.75) 100%);opacity:0;transition:opacity .5s}
+/* vurulunca: kenarlardan içeri kırmızı basar, yanlarda parlak şerit, ekran sarsılır */
+#hurt{inset:0;opacity:0;background:linear-gradient(90deg,rgba(255,20,20,.85) 0,rgba(255,0,0,.35) 9%,rgba(255,0,0,0) 26%,rgba(255,0,0,0) 74%,rgba(255,0,0,.35) 91%,rgba(255,20,20,.85) 100%),radial-gradient(ellipse at center,rgba(255,0,0,0) 20%,rgba(190,0,0,.5) 68%,rgba(120,0,0,.92) 100%);box-shadow:inset 0 0 70px 18px rgba(255,0,0,.75)}
+#stage.shk{animation:shk .3s linear}
+@keyframes shk{0%{transform:translate(0,0)}15%{transform:translate(-9px,5px) rotate(-.5deg)}35%{transform:translate(8px,-6px) rotate(.4deg)}55%{transform:translate(-6px,-3px)}75%{transform:translate(4px,3px)}100%{transform:translate(0,0)}}
+/* rakibi vurunca: gövdesi kırmızı parlar */
+.bfl{position:absolute;border-radius:999px;background:radial-gradient(ellipse at center,rgba(255,60,60,.75) 0,rgba(255,30,30,.5) 55%,rgba(255,0,0,0) 100%);mix-blend-mode:screen;animation:bfl .28s ease-out forwards;pointer-events:none;will-change:opacity}
+.bfl.k{background:radial-gradient(ellipse at center,rgba(255,255,255,.95) 0,rgba(255,60,60,.8) 50%,rgba(255,0,0,0) 100%);animation-duration:.6s}
+@keyframes bfl{0%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){#stage.shk{animation:none}}
 #flash{inset:0;background:#fff;opacity:0}
 /* ekranlar */
 .scr{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;padding:24px;
@@ -171,7 +181,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;overscroll-behavi
 </div>
 
 <div id="hud" hidden>
-  <div id="scope"></div><div id="vig"></div><div id="flash"></div>
+  <div id="scope"></div><div id="vig"></div><div id="hurt"></div><div id="flash"></div>
   <div id="top"><button id="pauseBtn" aria-label="Duraklat">❚❚</button><span id="timer" class="sh">00:00</span></div>
   <div id="toast" class="sh"></div>
   <div id="score" class="sh">ELEME 0</div>
