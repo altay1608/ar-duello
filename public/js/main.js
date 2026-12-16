@@ -58,6 +58,23 @@ function feed(who, whom, how, bad) {
 const STREAK = ['', 'RAKİP ELENDİ', 'ÇİFTE ELEME', 'ÜÇLEME', 'DÖRTLEME', 'DURDURULAMAZ'];
 const streakText = () => STREAK[Math.min(S.streak, STREAK.length - 1)];
 
+/* ================= titreşim =================
+   Mağaza uygulamasında telefonun kendi titreşim motoru, Android tarayıcıda vibrate,
+   iPhone tarayıcısında (titreşim desteği olmadığı için) anahtar düğmesi tıkı kullanılır. */
+let hapLabel = null;
+function buzz(power = 1) {
+  try {
+    const H = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins?.Haptics : null;
+    if (H) { H.impact({ style: power >= 2 ? 'HEAVY' : power >= 1 ? 'MEDIUM' : 'LIGHT' }); return; }
+    if (navigator.vibrate) { navigator.vibrate(Math.round(14 * power)); return; }
+    if (!hapLabel) {
+      hapLabel = document.createElement('label'); hapLabel.style.cssText = 'position:fixed;left:-200px;top:-200px;opacity:0;pointer-events:none';
+      const i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); hapLabel.appendChild(i); document.body.appendChild(hapLabel);
+    }
+    hapLabel.click();
+  } catch (_) {}
+}
+
 /* ================= ses ================= */
 let AC = null; const BUF = {}, rawSnd = {};
 const SND = { reload: 'assets/weapon_change.mp3', hurt: 'assets/enemy_hurt.mp3', down: 'assets/enemy_destroy.mp3' };
@@ -493,7 +510,7 @@ function fire(now) {
   sfx.shot(S.w); tracer(first); ejectShell();
   if (act.fire) act.fire.reset().play();
   if (flash && !(w.scope && S.ads > 0.6)) { flash.visible = true; flash.material.rotation = Math.random() * 6.28; flash.scale.setScalar((1.7 + Math.random() * 1.1) * Math.min(1.5, 0.8 + w.kick * 0.2)); muzzleLight.intensity = 6; setTimeout(() => { flash.visible = false; muzzleLight.intensity = 0; }, 45); }
-  if (navigator.vibrate) navigator.vibrate(Math.round(10 * w.kick));
+  buzz(w.kick);
   if (hits.length) {
     S.hits++; const head = hits.includes('head'); addXp(head ? XP.head : XP.hit, head ? 'KAFA VURUŞU' : ''); hitMarker(head); head ? sfx.head() : sfx.hit(); if (head) flashScreen(0.12);
     if (!S.net) { S.ehp -= hits.reduce((s, z) => s + w.dmg[z], 0); if (S.ehp <= 0) botDown(now); }
@@ -521,7 +538,7 @@ function swapWeapon() {
 function hurtFx(d, penalty) {
   sfx.hurt();
   const v = $('vig'); v.classList.remove('pulse'); v.style.transition = 'none'; v.style.opacity = Math.min(1, 0.55 + d / 120); void v.offsetWidth; v.style.transition = 'opacity .7s'; v.style.opacity = 0;
-  if (navigator.vibrate) navigator.vibrate(60);
+  buzz(3);
   if (penalty) toast('KAÇIŞ CEZASI · KAMERAYI AÇIK TUT', 1500);
 }
 /* --- antrenman (bot) --- */
@@ -638,8 +655,8 @@ function frame() {
   const scoped = !!w.scope && S.ads > 0.6;
   $('scope').style.opacity = w.scope ? clamp((S.ads - 0.6) / 0.25, 0, 1) : 0;
 
-  const sx = (Math.random() - 0.5) * S.kick * 5, sy = -S.kick * 4;
-  video.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px) scale(${zoom.toFixed(3)})`;
+  const sx = (Math.random() - 0.5) * S.kick * 9, sy = -S.kick * 6 + (Math.random() - 0.5) * S.kick * 4, sr = (Math.random() - 0.5) * S.kick * 0.5;   // geri tepme sarsıntısı
+  video.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px) rotate(${sr.toFixed(2)}deg) scale(${(zoom * (1 + S.kick * 0.006)).toFixed(3)})`;
 
   // jiroskop: telefonu çevirince silah hafif geriden gelir
   dQ.copy(prevQ).invert().multiply(devQ); prevQ.copy(devQ);

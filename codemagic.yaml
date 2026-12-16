@@ -15,7 +15,7 @@ workflows:
       ios_signing:
         distribution_type: app_store
         bundle_identifier: com.yalduz.duello
-      node: 20
+      node: 24
       xcode: latest
     scripts:
       - name: Bağımlılıklar
@@ -46,7 +46,7 @@ workflows:
         - duello_keystore
       groups:
         - google_play
-      node: 20
+      node: 24
       java: 21
     scripts:
       - name: Bağımlılıklar
