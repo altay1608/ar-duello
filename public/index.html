@@ -61,8 +61,22 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;overscroll-behavi
 .dmg.lb{font-size:17px;opacity:.9}
 @keyframes dm{0%{opacity:0;transform:translate(-50%,-30%) scale(.6)}15%{opacity:1;transform:translate(-50%,-70%) scale(1.15)}100%{opacity:0;transform:translate(-50%,-230%) scale(1)}}
 /* rakip can barı */
-#ehp{width:74px;height:5px;margin-left:-37px;border-radius:3px;background:rgba(0,0,0,.5);overflow:hidden;opacity:0;transition:opacity .2s}
+#ehp{width:78px;margin-left:-39px;opacity:0;transition:opacity .2s}
+#ehp span{display:block;text-align:center;font-size:9px;font-weight:800;letter-spacing:.14em;margin-bottom:3px;white-space:nowrap}
+#ehp div{height:5px;border-radius:3px;background:rgba(0,0,0,.55);overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.25)}
 #ehp i{display:block;height:100%;width:100%;background:#ff4848;transition:width .15s}
+#cross b{transition:background .08s}
+#cross.tg b{background:#ff4d4d}
+#relRing{left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;opacity:0;transform:rotate(-90deg);transition:opacity .15s}
+#relRing circle{fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round}
+#relRing .bg{stroke:rgba(255,255,255,.22)}
+#feed{top:max(36px,calc(env(safe-area-inset-top) + 26px));right:max(14px,env(safe-area-inset-right));display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.fd{font-size:10px;font-weight:700;letter-spacing:.08em;padding:4px 9px;border-radius:6px;background:rgba(0,0,0,.5);white-space:nowrap;animation:fd 3.2s forwards}
+.fd b{color:#ffd84a}.fd.bad b{color:#ff6b6b}
+@keyframes fd{0%{opacity:0;transform:translateX(12px)}8%{opacity:1;transform:none}85%{opacity:1}100%{opacity:0}}
+#xpp{left:50%;top:calc(50% + 74px);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:2px}
+.xp{font-size:11px;font-weight:800;letter-spacing:.12em;color:#ffd84a;text-shadow:0 1px 3px #000;white-space:nowrap;animation:xpa 1.3s forwards}
+@keyframes xpa{0%{opacity:0;transform:translateY(6px)}15%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0;transform:translateY(-8px)}}
 /* butonlar */
 .btn{pointer-events:auto;border-radius:50%;border:2px solid rgba(255,255,255,.8);background:rgba(0,0,0,.18);color:#fff;font-weight:700;letter-spacing:.14em;
   display:grid;place-items:center;font-size:10px;padding:0;backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);touch-action:none}
@@ -152,11 +166,14 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;overscroll-behavi
   <div id="hp"><span id="hpNum" class="sh">500</span><div id="hpFill"></div></div>
   <div id="ammo"><span id="ammoNum" class="sh">30</span><span id="ammoRes" class="sh">×3</span><div id="ammoBar"></div></div>
   <div id="wname" class="sh">AK-47</div>
-  <div id="ehp"><i></i></div>
+  <div id="ehp"><span id="ehpName" class="sh"></span><div><i></i></div></div>
   <div id="arrow" class="sh"></div>
   <div id="role" class="sh"></div>
   <div id="cross"><b class="d"></b><b class="l"></b><b class="r"></b><b class="u"></b><b class="w"></b></div>
+  <svg id="relRing" viewBox="0 0 64 64"><circle class="bg" cx="32" cy="32" r="28"/><circle id="relArc" cx="32" cy="32" r="28" stroke-dasharray="175.9" stroke-dashoffset="175.9"/></svg>
   <div id="hitm"></div>
+  <div id="feed"></div>
+  <div id="xpp"></div>
   <div id="warn" class="sh"></div>
   <div id="banner" class="sh"></div>
   <div id="nums"></div>
@@ -183,7 +200,6 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;overscroll-behavi
     <input id="codeInp" class="inp code" inputmode="numeric" maxlength="4" placeholder="KOD" autocomplete="off">
     <button id="joinBtn" class="go sec sm" disabled>KATIL</button>
   </div>
-  <label class="opt"><input type="checkbox" id="gearOpt" checked> Rakibe teçhizat giydir (kask, maske, yelek)</label>
   <small id="startMsg">Kamera izni istenecek. Görüntü telefondan dışarı çıkmaz, her şey cihazda işlenir.</small>
 </div>
 <div id="armory" class="scr" hidden>

@@ -20,7 +20,7 @@ const S = {
   maxHp: 500, hp: 500, ehp: 500, emax: 500, eAlive: true, kills: 0, eKills: 0, shots: 0, hits: 0, time: 0, left: 0,
   w: 'ak', inv: {}, firing: false, aiming: false, reloading: false, swap: 0, lastShot: 0, bloom: 0, ads: 0, kick: 0,
   enemyDownUntil: 0, lm: null, lmAt: 0, botNext: 0, away: false, darkSince: 0, crate: null, crateNext: 0,
-  me: 0, foe: '', foeLvl: 0, forceZone: null, xp: 0,
+  me: 0, foe: '', foeLvl: 0, forceZone: null, xp: 0, streak: 0, relStart: 0, relDur: 1,
 };
 const W = () => WEAPONS[S.w], A = () => S.inv[S.w];
 function resetInv() { for (const k of WKEYS) S.inv[k] = { ammo: WEAPONS[k].mag, mags: WEAPONS[k].mags }; }
@@ -43,7 +43,19 @@ const rankOf = l => RANKS[Math.min(RANKS.length - 1, Math.floor((l - 1) / 4))];
 const P = { xp: 0, skin: 'std', matches: 0, wins: 0, kills: 0, shots: 0, hits: 0 };
 try { Object.assign(P, JSON.parse(localStorage.getItem('ard_profile') || '{}')); } catch (_) {}
 const saveP = () => { try { localStorage.setItem('ard_profile', JSON.stringify(P)); } catch (_) {} };
-const addXp = n => { S.xp += n; };
+const xpLast = {};
+function addXp(n, label) {
+  S.xp += n; if (!label) return;
+  const now = performance.now(); if (now - (xpLast[label] || 0) < 450) return; xpLast[label] = now;   // seri atışta ekranı doldurmasın
+  const e = document.createElement('div'); e.className = 'xp'; e.textContent = `+${n} ${label}`; $('xpp').prepend(e); setTimeout(() => e.remove(), 1300);
+}
+function feed(who, whom, how, bad) {
+  const e = document.createElement('div'); e.className = 'fd' + (bad ? ' bad' : '');
+  const a = document.createElement('b'); a.textContent = who; const m = document.createElement('span'); m.textContent = how ? ` ▸ ${how} ▸ ` : ' ▸ '; const c = document.createElement('span'); c.textContent = whom;
+  e.append(a, m, c); $('feed').prepend(e); setTimeout(() => e.remove(), 3200);
+}
+const STREAK = ['', 'RAKİP ELENDİ', 'ÇİFTE ELEME', 'ÜÇLEME', 'DÖRTLEME', 'DURDURULAMAZ'];
+const streakText = () => STREAK[Math.min(S.streak, STREAK.length - 1)];
 
 /* ================= ses ================= */
 let AC = null; const BUF = {}, rawSnd = {};
@@ -112,6 +124,7 @@ scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnviron
 const muzzleLight = new THREE.PointLight(0xffb060, 0, 3); camera.add(muzzleLight); muzzleLight.position.set(0.08, -0.05, -0.5);
 const gunPivot = new THREE.Group(); camera.add(gunPivot);
 const ADS = { x: -0.055, y: 0.0225, z: 0, rx: -0.087, ry: -0.087, fov: 9 };
+const PORT = { x: 0.03, y: -0.075, z: -0.2 };            // dikey tutuşta silah hedefi kapatmasın
 let gun = null, mixer = null, flash = null; const act = {}, gunMats = [], skinCache = {};
 function skinTex(orig, sk) {
   if (skinCache[sk.id]) return skinCache[sk.id];
@@ -200,7 +213,7 @@ async function initGyro() {
 }
 const world = new THREE.Group(); camera.add(world);
 const gear = createGear(camera);                          // rakibin üstündeki kask, maske, yelek
-let gearOn = true; try { gearOn = localStorage.getItem('ard_gear') !== '0'; } catch (_) {}
+const gearOn = qs.get('kostum') === '1';               // deneysel, varsayılan kapalı
 const sway = { x: 0, y: 0 };
 
 /* ================= ikmal kutusu ================= */
@@ -233,7 +246,7 @@ function crateScreen() {
   return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, front: cs.z < 0, side: cs.x };
 }
 function grantCrate(kind, mine) {
-  if (mine) { addXp(XP.crate); if (kind === 'ammo') { for (const k of WKEYS) S.inv[k].mags++; toast('+1 ŞARJÖR', 1800); } else toast('+150 CAN', 1800); sfx.good(); }
+  if (mine) { addXp(XP.crate, 'KUTU'); if (kind === 'ammo') { for (const k of WKEYS) S.inv[k].mags++; toast('+1 ŞARJÖR', 1800); } else toast('+150 CAN', 1800); sfx.good(); }
   else toast('KUTUYU RAKİP ALDI', 1600);
 }
 
@@ -308,14 +321,14 @@ function ui() {
   $('ammoNum').textContent = a.ammo; $('ammoRes').textContent = '×' + a.mags; $('wname').textContent = w.name;
   [...ammoBar.children].forEach((e, i) => e.classList.toggle('f', i < a.ammo)); ammoBar.classList.toggle('low', a.ammo <= low);
   const wn = $('warn');
-  if (S.reloading) { wn.textContent = 'ŞARJÖR DEĞİŞİYOR'; wn.classList.add('on'); }
+  if (S.reloading) wn.classList.remove('on');           // şarjör değişimi nişangahtaki halkayla gösterilir
   else if (a.ammo === 0) { wn.textContent = a.mags ? 'ŞARJÖR BOŞ' : 'MERMİ BİTTİ · SİLAH DEĞİŞTİR'; wn.classList.add('on'); }
   else if (a.ammo <= low) { wn.textContent = 'MERMİ AZ'; wn.classList.add('on'); }
   else wn.classList.remove('on');
   const k = Math.max(0, S.hp) / S.maxHp, lowHp = k < 0.3 && !S.dead && S.running;
   $('hpFill').style.height = (k * 100) + '%'; $('hpFill').style.background = k < 0.3 ? '#ff4848' : '#fff'; $('hpNum').textContent = Math.max(0, Math.round(S.hp));
   $('stage').classList.toggle('low', lowHp); $('vig').classList.toggle('pulse', lowHp);
-  $('ehp').firstElementChild.style.width = (Math.max(0, S.ehp) / S.emax * 100) + '%';
+  $('ehp').querySelector('i').style.width = (Math.max(0, S.ehp) / S.emax * 100) + '%'; $('ehpName').textContent = S.net ? S.foe.toUpperCase() : 'BOT';
   $('score').textContent = S.net ? (S.mode === 'timed' ? `SEN ${S.kills} · ${S.eKills} ${S.foe.toUpperCase()}` : S.foe.toUpperCase()) : 'ELEME ' + S.kills;
   $('role').textContent = S.net && S.mode === 'hunt' ? (S.role === 'hider' ? 'SAKLANAN SENSİN · SÜRE DOLANA KADAR YAKALANMA' : 'AVCI SENSİN · SÜRE DOLMADAN BUL') : '';
   $('fireBtn').classList.toggle('off', !canShoot()); $('aimBtn').classList.toggle('off', !canShoot());
@@ -378,8 +391,8 @@ function onNet(m) {
       ui(); break;
     case 'kill':
       syncPlayers(m.players);
-      if (m.victim === S.me) { S.firing = false; if (S.mode === 'timed') { banner('ELENDİN · 3 SN', 2600); } }
-      else { addXp(XP.kill); S.enemyDownUntil = performance.now() + 3000; sfx.down(); banner('RAKİP ELENDİ'); for (const k of WKEYS) S.inv[k].mags++; toast('+1 ŞARJÖR', 2000); }
+      if (m.victim === S.me) { S.firing = false; S.streak = 0; feed(S.foe.toUpperCase(), 'SEN', '', true); if (S.mode === 'timed') { banner('ELENDİN · 3 SN', 2600); } }
+      else { S.streak++; addXp(XP.kill, 'ELEME'); feed('SEN', S.foe.toUpperCase(), W().name); S.enemyDownUntil = performance.now() + 3000; sfx.down(); banner(streakText()); for (const k of WKEYS) S.inv[k].mags++; toast('+1 ŞARJÖR', 2000); }
       ui(); break;
     case 'respawn': if (m.id === S.me) { S.hp = m.hp; S.dead = false; resetInv(); buildAmmoBar(); banner('GERİ DÖNDÜN', 1000); } else { S.ehp = m.hp; S.eAlive = true; S.enemyDownUntil = 0; } ui(); break;
     case 'crate': spawnCrate(m); break;
@@ -415,7 +428,7 @@ function fire(now) {
   if (flash && !(w.scope && S.ads > 0.6)) { flash.visible = true; flash.material.rotation = Math.random() * 6.28; flash.scale.setScalar((1.7 + Math.random() * 1.1) * Math.min(1.5, 0.8 + w.kick * 0.2)); muzzleLight.intensity = 6; setTimeout(() => { flash.visible = false; muzzleLight.intensity = 0; }, 45); }
   if (navigator.vibrate) navigator.vibrate(Math.round(10 * w.kick));
   if (hits.length) {
-    S.hits++; const head = hits.includes('head'); addXp(head ? XP.head : XP.hit); hitMarker(head); head ? sfx.head() : sfx.hit(); if (head) flashScreen(0.12);
+    S.hits++; const head = hits.includes('head'); addXp(head ? XP.head : XP.hit, head ? 'KAFA VURUŞU' : ''); hitMarker(head); head ? sfx.head() : sfx.hit(); if (head) flashScreen(0.12);
     if (!S.net) { S.ehp -= hits.reduce((s, z) => s + w.dmg[z], 0); if (S.ehp <= 0) botDown(now); }
   }
   if (S.net) net.send({ t: 'shot', w: S.w, hits });
@@ -428,7 +441,7 @@ function reload() {
   const a = A(), w = W();
   if (S.reloading || !alive() || a.ammo === w.mag || a.mags <= 0 || S.swap > 0.05) return;
   S.reloading = true; S.firing = false; sfx.reload();
-  const dur = w.reload, key = S.w, ac = act.reload_empty;
+  const dur = w.reload, key = S.w, ac = act.reload_empty; S.relStart = performance.now(); S.relDur = dur * 1000;
   if (ac) { ac.timeScale = ac.getClip().duration / dur; ac.reset().play(); }
   reloadT = [setTimeout(() => sfx.rack(), dur * 1000 - 260), setTimeout(() => { S.reloading = false; const b = S.inv[key]; b.mags--; b.ammo = WEAPONS[key].mag; ui(); }, dur * 1000)];
   ui();
@@ -446,8 +459,8 @@ function hurtFx(d, penalty) {
 }
 /* --- antrenman (bot) --- */
 function botDown(now) {
-  S.kills++; addXp(XP.botKill); for (const k of WKEYS) S.inv[k].mags++; S.enemyDownUntil = now + BOT.respawn;
-  sfx.down(); setTimeout(sfx.good, 350); banner('RAKİP ELENDİ'); toast('+1 ŞARJÖR', 2000);
+  S.kills++; S.streak++; addXp(XP.botKill, 'ELEME'); feed('SEN', 'BOT', W().name); for (const k of WKEYS) S.inv[k].mags++; S.enemyDownUntil = now + BOT.respawn;
+  sfx.down(); setTimeout(sfx.good, 350); banner(streakText()); toast('+1 ŞARJÖR', 2000);
   setTimeout(() => { S.ehp = S.emax; ui(); }, BOT.respawn);
 }
 function botTick(now) {
@@ -459,7 +472,7 @@ function botTick(now) {
 }
 function resetState() {
   clearTimeout(reloadT[0]); clearTimeout(reloadT[1]);
-  Object.assign(S, { xp: 0, paused: false, dead: false, kills: 0, eKills: 0, shots: 0, hits: 0, time: 0, reloading: false, firing: false, aiming: false, bloom: 0, enemyDownUntil: 0, eAlive: true, phase: 'fight', role: null, w: 'ak', swap: 0, away: false, darkSince: 0 });
+  Object.assign(S, { xp: 0, streak: 0, paused: false, dead: false, kills: 0, eKills: 0, shots: 0, hits: 0, time: 0, reloading: false, firing: false, aiming: false, bloom: 0, enemyDownUntil: 0, eAlive: true, phase: 'fight', role: null, w: 'ak', swap: 0, away: false, darkSince: 0 });
   resetInv(); buildAmmoBar(); removeCrate(); $('vig').style.opacity = 0; $('dark').classList.remove('on');
 }
 function startSolo() {
@@ -562,7 +575,8 @@ function frame() {
   camera.fov = baseFov - ADS.fov * S.ads; camera.updateProjectionMatrix();
   const t = now / 1000, idle = 1 - S.ads * 0.8, dip = Math.sin(Math.min(1, S.swap) * Math.PI) * 0.09;
   gunPivot.visible = !scoped;
-  gunPivot.position.set(ADS.x * S.ads + Math.sin(t * 1.3) * 0.0015 * idle + sway.x, ADS.y * S.ads + Math.sin(t * 2.1) * 0.0012 * idle + sway.y - dip, ADS.z * S.ads + S.kick * 0.012 * (1 - S.ads * 0.5));
+  const pf = asp < 1 ? (1 - S.ads) * clamp((1 - asp) * 2.2, 0, 1) : 0;
+  gunPivot.position.set(ADS.x * S.ads + PORT.x * pf + Math.sin(t * 1.3) * 0.0015 * idle + sway.x, ADS.y * S.ads + PORT.y * pf + Math.sin(t * 2.1) * 0.0012 * idle + sway.y - dip, ADS.z * S.ads + PORT.z * pf + S.kick * 0.012 * (1 - S.ads * 0.5));
   gunPivot.rotation.set(S.kick * 0.035 * (1 - S.ads * 0.5) + ADS.rx * S.ads + dip * 3, ADS.ry * S.ads - sway.x * 2, 0);
   if (S.crate) { crateMesh.rotation.y += dt * 1.2; crateMesh.rotation.x = Math.sin(t * 1.5) * 0.15; crateGlow.material.opacity = 0.28 + Math.sin(t * 4) * 0.1; }
   gear.update(gearOn && live && S.lm && S.phase !== 'hide' ? S.lm.map(toScreen) : null, dt);
@@ -573,6 +587,10 @@ function frame() {
   const g = 5 + spreadPx(), c = $('cross').children;
   c[1].style.left = (-g - 9) + 'px'; c[2].style.left = g + 'px'; c[3].style.top = (-g - 9) + 'px'; c[4].style.top = g + 'px';
   $('cross').style.opacity = scoped ? 0 : S.reloading || !canShoot() ? 0.3 : 1;
+  const onTarget = live && !S.dead && !S.reloading && canShoot() && (S.net ? S.eAlive : now > S.enemyDownUntil) && !!hitTest({ x: innerWidth / 2, y: innerHeight / 2 });
+  $('cross').classList.toggle('tg', onTarget);            // hedefin üstündeyken nişangah kırmızı
+  const ring = $('relRing'); ring.style.opacity = S.reloading ? 1 : 0;
+  if (S.reloading) $('relArc').style.strokeDashoffset = 175.9 * (1 - clamp((now - S.relStart) / S.relDur, 0, 1));
 
   // rakip can barı
   const z = live ? bodyZones() : null, e = $('ehp'), eUp = S.net ? S.eAlive : now > S.enemyDownUntil;
@@ -692,8 +710,6 @@ function renderArmory() {
 }
 $('armoryBtn').addEventListener('click', () => { renderArmory(); $('start').hidden = true; $('armory').hidden = false; });
 $('armoryBack').addEventListener('click', () => { $('armory').hidden = true; $('start').hidden = false; });
-$('gearOpt').checked = gearOn;
-$('gearOpt').addEventListener('change', e => { gearOn = e.target.checked; try { localStorage.setItem('ard_gear', gearOn ? '1' : '0'); } catch (_) {} });
 renderProfile();
 
 Promise.all([gunReady, poseReady, sndReady]).then(() => {
@@ -702,4 +718,4 @@ Promise.all([gunReady, poseReady, sndReady]).then(() => {
 }).catch(e => { $('startMsg').textContent = 'Yükleme hatası: ' + (e?.message || e); $('soloBtn').textContent = 'HATA'; });
 
 ui(); frame();
-if (DEBUG) Object.assign(window, { __S: S, __ADS: ADS, __zones: bodyZones, __hit: hitTest, __fire: fire, __net: net, __swap: swapWeapon, __spawnCrate: spawnCrate, __crate: crateScreen, __P: P, __skin: applySkin, __finish: finish });
+if (DEBUG) Object.assign(window, { __S: S, __ADS: ADS, __zones: bodyZones, __hit: hitTest, __fire: fire, __net: net, __swap: swapWeapon, __spawnCrate: spawnCrate, __crate: crateScreen, __P: P, __skin: applySkin, __finish: finish, __PORT: PORT });
