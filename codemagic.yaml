@@ -10,7 +10,7 @@ workflows:
     max_build_duration: 60
     instance_type: mac_mini_m2
     integrations:
-      app_store_connect: codemagic
+      app_store_connect: apartman_asc
     environment:
       ios_signing:
         distribution_type: app_store
@@ -80,3 +80,32 @@ workflows:
         script: cd android && chmod +x gradlew && ./gradlew assembleDebug
     artifacts:
       - android/app/build/outputs/apk/debug/*.apk
+
+  # Bir kerelik: Apple tarafında paket kimliğini (com.yalduz.duello) ve App Store dağıtım profilini oluşturur.
+  ios-setup:
+    name: Duello iOS kurulum (paket kimliği + profil)
+    max_build_duration: 15
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: apartman_asc
+    scripts:
+      - name: Paket kimliği
+        script: |
+          app-store-connect bundle-ids list --bundle-id-identifier com.yalduz.duello --strict-match-identifier --json > /tmp/b.json || echo "[]" > /tmp/b.json
+          if [ "$(python3 -c "import json;print(len(json.load(open('/tmp/b.json'))))")" = "0" ]; then
+            app-store-connect bundle-ids create com.yalduz.duello --name "Duello" --platform IOS --json > /tmp/c.json || { app-store-connect bundle-ids create --help; exit 1; }
+            app-store-connect bundle-ids list --bundle-id-identifier com.yalduz.duello --strict-match-identifier --json > /tmp/b.json
+          fi
+          python3 -c "import json;d=json.load(open('/tmp/b.json'));print('PAKET', d[0]['id'], d[0]['attributes']['identifier'])"
+      - name: Dağıtım profili
+        script: |
+          BID=$(python3 -c "import json;print(json.load(open('/tmp/b.json'))[0]['id'])")
+          app-store-connect certificates list --type DISTRIBUTION --json > /tmp/certs.json
+          python3 -c "import json;[print('SERTIFIKA', c['id'], c['attributes'].get('name'), c['attributes'].get('expirationDate')) for c in json.load(open('/tmp/certs.json'))]"
+          CERTS=$(python3 -c "import json;print(' '.join(c['id'] for c in json.load(open('/tmp/certs.json'))))")
+          app-store-connect profiles list --type IOS_APP_STORE --bundle-id-identifier com.yalduz.duello --json > /tmp/p.json || echo "[]" > /tmp/p.json
+          python3 -c "import json;[print('MEVCUT PROFIL', p['attributes'].get('name'), p['attributes'].get('profileState')) for p in json.load(open('/tmp/p.json'))]"
+          if [ "$(python3 -c "import json;print(len(json.load(open('/tmp/p.json'))))")" = "0" ]; then
+            app-store-connect profiles create "$BID" --certificate-ids $CERTS --type IOS_APP_STORE --name duello_app_store || { app-store-connect profiles create --help; exit 1; }
+          fi
+          echo "KURULUM TAMAM"
