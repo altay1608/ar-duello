@@ -16,7 +16,8 @@ Duello, telefon kamerasıyla oynanan bire bir AR lazer tag oyunudur. Ek donanım
 - Üç mod: Süreli (3 dakika), Tek Can, Saklambaç
 - Dört farklı silah, her birinin menzili ve hızı ayrı
 - Odada beliren can ve mermi kutularının yanına yürü ya da vurarak al
-- Tek başına Hedef Talimi ve bota karşı Antrenman
+- Tek başına Drone Savaşı ve bota karşı Antrenman
+- Bomba ve flaş bombası
 - Seviye atla, rütbe kazan, kaplamaları aç
 
 Kimse zarar görmez: vuruşlar yalnızca puandır. Kamera görüntüsü cihazında işlenir, kaydedilmez ve paylaşılmaz.
@@ -38,7 +39,8 @@ Duello is a one-on-one AR laser tag game played with your phone camera. No extra
 - Three modes: Timed (3 minutes), One Life, Hide and Seek
 - Four weapons with different range and fire rate
 - Walk up to health and ammo crates that appear around you, or shoot them to collect
-- Solo Target Practice and bot Training
+- Solo Drone Battle and bot Training
+- Grenades and flashbangs
 - Level up, earn ranks, unlock skins
 
 Nobody gets hurt: hits are only points. Camera images are processed on your device, never recorded or shared.
@@ -53,7 +55,7 @@ Duello is an augmented-reality laser tag game. Hits only award points; there is 
 
 How to test alone:
 1. Open the app and accept the safety notice, camera and motion permissions.
-2. Tap "HEDEF TALİMİ" (Target Practice). Floating targets appear around you; turn the phone to find them and tap "ATEŞ" (Fire). No second person is needed.
+2. Tap "DRONE SAVAŞI" (Drone Battle). Drones fly around you in waves; turn the phone to find them and tap "ATEŞ" (Fire). No second person is needed.
 3. "ANTRENMAN (BOT)" is training against a person standing in front of the camera.
 
 Online 1v1 needs two devices: one taps "ODA KUR" (Create room), the other enters the 4-digit code and taps "KATIL" (Join).

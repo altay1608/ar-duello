@@ -11,7 +11,7 @@ const rad = THREE.MathUtils.degToRad, clamp = THREE.MathUtils.clamp;
 
 /* ================= ayarlar ve durum ================= */
 const WEAPONS = await (await fetch('weapons.json')).json();
-const WKEYS = Object.keys(WEAPONS);
+const WKEYS = Object.keys(WEAPONS).filter(k => !WEAPONS[k].hidden);   // bomba seçilebilir silah değil
 const BOT = { playerHp: 500, enemyHp: 500, respawn: 3000 };
 const ONLINE_WS = 'wss://ar.89-28-202-112.sslip.io/ws';   // mağaza uygulaması odalar için bu sunucuya bağlanır
 const MODE_NAMES = { timed: 'SÜRELİ · 3 DAKİKA', onelife: 'TEK CAN', hunt: 'SAKLAMBAÇ' };
@@ -21,7 +21,7 @@ const S = {
   maxHp: 500, hp: 500, ehp: 500, emax: 500, eAlive: true, kills: 0, eKills: 0, shots: 0, hits: 0, time: 0, left: 0,
   w: 'ak', inv: {}, firing: false, aiming: false, reloading: false, swap: 0, lastShot: 0, bloom: 0, ads: 0, kick: 0,
   enemyDownUntil: 0, lm: null, lmAt: 0, botNext: 0, away: false, darkSince: 0, crate: null, crateNext: 0,
-  score: 0, me: 0, foe: '', foeLvl: 0, forceZone: null, xp: 0, streak: 0, relStart: 0, relDur: 1,
+  score: 0, wave: 0, waveLeft: 0, lean: 0, nades: 2, flashes: 2, me: 0, foe: '', foeLvl: 0, forceZone: null, xp: 0, streak: 0, relStart: 0, relDur: 1,
 };
 const W = () => WEAPONS[S.w], A = () => S.inv[S.w];
 function resetInv() { for (const k of WKEYS) S.inv[k] = { ammo: WEAPONS[k].mag, mags: WEAPONS[k].mags }; }
@@ -77,7 +77,7 @@ function buzz(power = 1) {
 
 /* ================= ses ================= */
 let AC = null; const BUF = {}, rawSnd = {};
-const SND = { reload: 'assets/weapon_change.mp3', hurt: 'assets/enemy_hurt.mp3', down: 'assets/enemy_destroy.mp3' };
+const SND = { zap: 'assets/enemy_attack.mp3', reload: 'assets/weapon_change.mp3', hurt: 'assets/enemy_hurt.mp3', down: 'assets/enemy_destroy.mp3' };
 const sndReady = Promise.all(Object.entries(SND).map(async ([k, u]) => { rawSnd[k] = await (await fetch(u)).arrayBuffer(); }));
 async function initAudio() {
   if (AC) { AC.resume(); return; }
@@ -249,7 +249,8 @@ function onMotion(e) {
 const world = new THREE.Group(); camera.add(world);
 const gear = createGear(camera);                          // rakibin üstündeki kask, maske, yelek
 const gearOn = qs.get('kostum') === '1';               // deneysel, varsayılan kapalı
-const sway = { x: 0, y: 0 };
+const sway = { x: 0, y: 0 }, _lr = new THREE.Vector3();
+const LEAN_DIR = qs.get('yat') === 'ters' ? -1 : 1;
 
 /* ================= ikmal kutusu ================= */
 function crateTex(kind) {
@@ -297,39 +298,104 @@ function scr(mesh) {
   const v = mesh.getWorldPosition(new THREE.Vector3()), cs = v.clone().applyMatrix4(camera.matrixWorldInverse); v.project(camera);
   return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, front: cs.z < 0, side: cs.x, d: cs.length() };
 }
-/* ================= hedef talimi: karşıda kimse yokken oynanır ================= */
-function targetTex() {
-  const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
-  [['#ffffff', 124], ['#e53935', 100], ['#ffffff', 74], ['#e53935', 48], ['#ffd84a', 22]].forEach(([col, r]) => { x.fillStyle = col; x.beginPath(); x.arc(128, 128, r, 0, 7); x.fill(); });
-  x.lineWidth = 6; x.strokeStyle = 'rgba(0,0,0,.55)'; x.beginPath(); x.arc(128, 128, 124, 0, 7); x.stroke();
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+/* ================= drone savaşı: tek kişilik mod, karşıda kimse gerekmez =================
+   Drone'lar oyuncunun etrafında uçar, şarj olup ateş eder; dalga dalga artarlar. */
+const DR = { hp: 60, dmg: 10, start: 7.5, near: 3.4 };
+let droneProto = null; const drones = [], rangeFwd = new THREE.Vector3(0, 0, -1), _fz = new THREE.Vector3(0, 0, 1);
+const droneReady = new Promise((res, rej) => new GLTFLoader().load('assets/drone.glb', g => { droneProto = g.scene; droneProto.traverse(o => { if (o.isMesh) o.frustumCulled = false; }); res(); }, undefined, rej));
+function dirAt(yaw, pitch) { const d = rangeFwd.clone().applyAxisAngle(_up, rad(-yaw)); d.y = Math.tan(rad(pitch)); return d.normalize(); }
+function spawnDrone() {
+  const g = droneProto.clone(true); g.scale.setScalar(0.01);
+  const eye = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTexture(), color: 0xff3020, blending: THREE.AdditiveBlending, transparent: true, depthTest: false, opacity: 0 }));
+  eye.position.set(0, 0.3, 0.4); eye.scale.setScalar(0.5); g.add(eye); world.add(g);
+  const wide = gyro ? 80 : 16;
+  drones.push({ g, eye, hp: DR.hp + S.wave * 12, yaw: (Math.random() * 2 - 1) * wide, pitch: gyro ? Math.random() * 22 : Math.random() * 8 - 2, dist: DR.start + Math.random() * 1.5,
+    t: Math.random() * 6, grow: 0, charge: 0, nextFire: performance.now() + 1800 + Math.random() * 2600, hitAt: 0 });
 }
-const TARGET_R = 0.36, _fz = new THREE.Vector3(0, 0, 1);
-const targets = (() => { const tex = targetTex(); return Array.from({ length: 3 }, () => { const m = new THREE.Mesh(new THREE.CircleGeometry(TARGET_R, 40), new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide })); m.visible = false; m.userData = { grow: 0, base: new THREE.Vector3() }; world.add(m); return m; }); })();
-function placeTarget(m) {
-  const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(devQ); fwd.y = 0; if (fwd.lengthSq() < 1e-4) fwd.set(0, 0, -1); fwd.normalize();
-  const yaw = (Math.random() * 2 - 1) * (gyro ? 75 : 17), pitch = gyro ? Math.random() * 28 - 8 : Math.random() * 12 - 5;
-  const dir = fwd.applyAxisAngle(_up, rad(-yaw)); dir.y = Math.tan(rad(pitch)); dir.normalize();
-  m.userData.base.copy(dir).multiplyScalar(4 + Math.random() * 2.5); m.position.copy(m.userData.base);
-  m.quaternion.setFromUnitVectors(_fz, dir.clone().negate()); m.userData.grow = 0; m.scale.setScalar(0.01); m.visible = true;
+function clearDrones() { for (const d of drones) world.remove(d.g); drones.length = 0; }
+function startWave() {
+  S.wave++; S.waveLeft = Math.min(2 + S.wave, 9); banner('DALGA ' + S.wave, 1500); sfx.go();
+  for (let i = 0; i < S.waveLeft; i++) setTimeout(() => { if (S.mode === 'range' && S.running && !S.dead) spawnDrone(); }, i * 900);
 }
-function hideTargets() { for (const m of targets) m.visible = false; }
-function rangeHit(pt) {
-  for (const m of targets) {
-    if (!m.visible || m.userData.grow < 0.6) continue;
-    const p = scr(m); if (!p.front) continue;
-    const rPx = TARGET_R / (p.d * 2 * Math.tan(rad(camera.fov / 2))) * innerHeight, d = dist(pt, p);
-    if (d > rPx) continue;
-    const bull = d < rPx * 0.2, pts = bull ? 100 : d < rPx * 0.6 ? 50 : 25;
-    S.score += pts; S.hits++; addXp(bull ? XP.head : XP.hit, bull ? 'TAM İSABET' : '');
-    dmgNumber(pt, pts, bull ? 'head' : 'torso'); sparks(pt, bull); hitMarker(bull); bull ? sfx.head() : sfx.hit();
-    m.visible = false; setTimeout(() => { if (S.mode === 'range' && S.running && !S.dead) placeTarget(m); }, 450);
-    return true;
+function droneScreen(d) { const p = scr(d.g), r = 0.42 * 1.3 / (p.d * 2 * Math.tan(rad(camera.fov / 2))) * innerHeight; return { x: p.x, y: p.y - r * 0.5, r, front: p.front, side: p.side }; }
+function droneDamage(d, dmg, pt) {
+  d.hp -= dmg; d.hitAt = performance.now(); dmgNumber(pt, dmg, 'torso'); sparks(pt, false);
+  if (d.hp > 0) return;
+  world.remove(d.g); drones.splice(drones.indexOf(d), 1); S.score += 100; S.kills++; S.waveLeft--;
+  addXp(XP.botKill, 'DRONE'); sparks(pt, true); sfx.down(); flashScreen(0.08);
+  if (S.waveLeft <= 0) { S.score += 50 * S.wave; for (const k of WKEYS) S.inv[k].mags++; S.nades = Math.min(3, S.nades + 1); toast('DALGA TEMİZ · +1 ŞARJÖR · +1 BOMBA', 2000); setTimeout(() => { if (S.mode === 'range' && S.running && !S.dead) startWave(); }, 2200); }
+}
+function droneHit(pt, dmg) {
+  for (const d of drones) {
+    if (d.grow < 0.6) continue;
+    const p = droneScreen(d); if (!p.front || dist(pt, p) > p.r) continue;
+    S.hits++; hitMarker(false); sfx.hit(); droneDamage(d, dmg, pt); return true;
   }
   return false;
 }
+function dronesUpdate(dt, now) {
+  let threat = null;
+  for (const d of drones) {
+    d.t += dt; d.grow = Math.min(1, d.grow + dt * 2.5); d.dist = Math.max(DR.near, d.dist - dt * 0.22);
+    const dir = dirAt(d.yaw + Math.sin(d.t * 0.7) * 16, d.pitch + Math.sin(d.t * 1.3) * 3.5);
+    d.g.position.copy(dir).multiplyScalar(d.dist); d.g.quaternion.setFromUnitVectors(_fz, dir.clone().negate());
+    d.g.scale.setScalar(1.3 * d.grow * (now - d.hitAt < 90 ? 1.18 : 1));
+    if (!d.charge && now > d.nextFire && d.grow >= 1) { d.charge = 0.75; tone(900, 0.5, { type: 'square', gain: 0.05, to: 1700 }); }
+    if (d.charge) {
+      d.charge -= dt; d.eye.material.opacity = 1 - Math.max(0, d.charge) / 0.75; d.eye.scale.setScalar(0.4 + (1 - d.charge / 0.75) * 0.9);
+      const p = scr(d.g); if (!p.front || p.x < 0 || p.x > innerWidth) threat = p.side < 0 ? 'l' : 'r';
+      if (d.charge <= 0) {
+        d.charge = 0; d.eye.material.opacity = 0; d.nextFire = now + 2000 + Math.random() * 2200 - Math.min(900, S.wave * 90);
+        play('zap', { gain: 0.7 }); const dmg = DR.dmg + S.wave * 2; S.hp -= dmg; hurtFx(dmg); S.streak = 0;
+        if (S.hp <= 0) { const acc = S.shots ? Math.round(S.hits / S.shots * 100) : 0; clearDrones(); finish("DRONE'LAR KAZANDI", `Dalga: ${S.wave} · Puan: ${S.score} · İsabet: %${acc}`); return; }
+        ui();
+      }
+    }
+  }
+  const th = $('threat'); th.className = 'sh' + (threat ? ' ' + threat : ''); if (threat) th.textContent = threat === 'l' ? '◀ DRONE' : 'DRONE ▶';
+}
+
+/* ================= bomba ve flaş bombası =================
+   Nişangahın olduğu yere atılır; patlama alanındaki herkes etkilenir. */
+const nadeMesh = new THREE.Mesh(new THREE.SphereGeometry(0.035, 14, 10), new THREE.MeshStandardMaterial({ color: 0x2f3a2a, roughness: 0.6, metalness: 0.3 }));
+nadeMesh.visible = false; camera.add(nadeMesh); let nade = null;
+function throwNade(kind) {
+  if (nade || !alive() || S.paused || !canShoot() || S.away) return;
+  const left = kind === 'flash' ? 'flashes' : 'nades'; if (S[left] <= 0) { sfx.dry(); return; }
+  S[left]--; nade = { kind, t: 0 }; nadeMesh.material.color.set(kind === 'flash' ? 0xd8dde6 : 0x2f3a2a); nadeMesh.visible = true;
+  noise(0.12, { gain: 0.2, lp: 1800 }); buzz(1); ui();
+}
+function inBlast(R) {                                    // rakibin gövdesi ya da kafası patlama alanında mı
+  if (DEBUG && S.forceZone) return S.forceZone !== 'miss';
+  const z = bodyZones(), c = { x: innerWidth / 2, y: innerHeight / 2 }; if (!z) return false;
+  return (z.torso && segDist(c, z.torso.a, z.torso.b) <= R + z.torso.r) || (z.head && dist(c, z.head.c) <= R + z.head.r);
+}
+function explode(kind) {
+  const c = { x: innerWidth / 2, y: innerHeight / 2 }, R = shortSide() * 0.3, now = performance.now(), b = document.createElement('div');
+  b.className = 'boom' + (kind === 'flash' ? ' fl' : ''); b.style.left = c.x + 'px'; b.style.top = c.y + 'px'; $('nums').appendChild(b); setTimeout(() => b.remove(), 600);
+  S.kick = 2.6; buzz(3);
+  if (kind === 'flash') { tone(3200, 0.5, { gain: 0.12, to: 2600 }); noise(0.2, { gain: 0.5, lp: 6000 }); flashScreen(0.35); }
+  else { noise(0.5, { gain: 1, lp: 420 }); noise(0.12, { gain: 0.8, lp: 5000 }); tone(90, 0.5, { gain: 0.7, to: 30 }); sparks(c, true); flashScreen(0.18); }
+  if (S.mode === 'range') {
+    for (const d of [...drones]) { const p = droneScreen(d); if (!p.front || dist(c, p) > R + p.r) continue; if (kind === 'flash') { d.charge = 0; d.eye.material.opacity = 0; d.nextFire = now + 4500; } else droneDamage(d, 150, p); }
+    return;
+  }
+  const up = S.net ? S.eAlive : now > S.enemyDownUntil; if (!up || !inBlast(R)) return;
+  if (kind === 'flash') { toast('RAKİP KÖR OLDU', 1500); if (S.net) net.send({ t: 'flash' }); else S.botNext = now + 5000; return; }
+  const dmg = WEAPONS.grenade.dmg.torso; S.hits++; hitMarker(true); dmgNumber(c, dmg, 'head');
+  if (S.net) net.send({ t: 'shot', w: 'grenade', hits: ['torso'] }); else { S.ehp -= dmg; if (S.ehp <= 0) botDown(now); }
+}
+function nadeUpdate(dt) {
+  if (!nade) return; nade.t += dt / 0.65; const k = Math.min(1, nade.t);
+  nadeMesh.position.set(0.12 * (1 - k), -0.16 + 0.16 * k + Math.sin(k * Math.PI) * 0.5, -0.35 - 5.5 * k); nadeMesh.scale.setScalar(1 + k * 3);
+  if (k >= 1) { nadeMesh.visible = false; const kind = nade.kind; nade = null; explode(kind); ui(); }
+}
+function blinded() {                                     // rakibin flaş bombası
+  const f = $('flash'); f.style.transition = 'none'; f.style.opacity = 1; void f.offsetWidth; f.style.transition = 'opacity 2.6s ease-in'; f.style.opacity = 0;
+  tone(3400, 2.2, { gain: 0.1, to: 3000 }); buzz(3); toast('FLAŞ BOMBASI!', 1500);
+}
 function grantCrate(kind, mine) {
-  if (mine) { addXp(XP.crate, 'KUTU'); if (kind === 'ammo') { for (const k of WKEYS) S.inv[k].mags++; toast('+1 ŞARJÖR', 1800); } else toast('+150 CAN', 1800); sfx.good(); }
+  if (mine) { addXp(XP.crate, 'KUTU'); if (kind === 'ammo') { for (const k of WKEYS) S.inv[k].mags++; S.nades = Math.min(3, S.nades + 1); toast('+1 ŞARJÖR · +1 BOMBA', 1800); } else toast('+150 CAN', 1800); sfx.good(); }
   else toast('KUTUYU RAKİP ALDI', 1600);
 }
 
@@ -412,7 +478,8 @@ function ui() {
   $('hpFill').style.height = (k * 100) + '%'; $('hpFill').style.background = k < 0.3 ? '#ff4848' : '#fff'; $('hpNum').textContent = Math.max(0, Math.round(S.hp));
   $('stage').classList.toggle('low', lowHp); $('vig').classList.toggle('pulse', lowHp);
   $('ehp').querySelector('i').style.width = (Math.max(0, S.ehp) / S.emax * 100) + '%'; $('ehpName').textContent = S.net ? S.foe.toUpperCase() : 'BOT';
-  $('score').textContent = S.mode === 'range' ? 'PUAN ' + S.score : S.net ? (S.mode === 'timed' ? `SEN ${S.kills} · ${S.eKills} ${S.foe.toUpperCase()}` : S.foe.toUpperCase()) : 'ELEME ' + S.kills;
+  $('nadeN').textContent = S.nades; $('flashN').textContent = S.flashes; $('nadeBtn').classList.toggle('off', !S.nades || !canShoot()); $('flashBtn').classList.toggle('off', !S.flashes || !canShoot());
+  $('score').textContent = S.mode === 'range' ? `DALGA ${S.wave} · PUAN ${S.score}` : S.net ? (S.mode === 'timed' ? `SEN ${S.kills} · ${S.eKills} ${S.foe.toUpperCase()}` : S.foe.toUpperCase()) : 'ELEME ' + S.kills;
   $('role').textContent = S.net && S.mode === 'hunt' ? (S.role === 'hider' ? 'SAKLANAN SENSİN · SÜRE DOLANA KADAR YAKALANMA' : 'AVCI SENSİN · SÜRE DOLMADAN BUL') : '';
   $('fireBtn').classList.toggle('off', !canShoot()); $('aimBtn').classList.toggle('off', !canShoot());
 }
@@ -467,7 +534,8 @@ function onNet(m) {
     case 'countdown': $('lobbyMsg').textContent = 'Maç başlıyor…'; sfx.count(); setTimeout(sfx.count, 1000); setTimeout(sfx.count, 2000); break;
     case 'start': startNetMatch(m); break;
     case 'state': S.left = m.left; if (S.phase !== m.phase) { S.phase = m.phase; if (m.phase === 'seek') { banner(S.role === 'seeker' ? 'AV BAŞLADI' : 'AVCI GELİYOR'); sfx.go(); } } syncPlayers(m.players); ui(); break;
-    case 'shot': sfx.incoming(m.w); break;
+    case 'shot': if (m.w === 'grenade') { noise(0.4, { gain: 0.5, lp: 380 }); tone(80, 0.4, { gain: 0.4, to: 30 }); } else sfx.incoming(m.w); break;
+    case 'flash': blinded(); break;
     case 'hit':
       if (m.to === S.me) { const d = S.hp - m.hp; S.hp = m.hp; hurtFx(d || m.dmg, m.zone === 'penalty'); }
       else { S.ehp = m.hp; }
@@ -501,7 +569,7 @@ function fire(now) {
     const ang = Math.random() * 6.2832, r = Math.sqrt(Math.random()) * spreadPx(), pt = { x: c.x + Math.cos(ang) * r, y: c.y + Math.sin(ang) * r };
     if (i === 0) first = pt;
     if (cs && cs.front && dist(pt, cs) < shortSide() * 0.085 * zoom * CRATE_START / S.crate.dist) crateHit = true;
-    if (S.mode === 'range') { rangeHit(pt); continue; }
+    if (S.mode === 'range') { droneHit(pt, w.dmg.torso); continue; }
     const canHit = S.net ? S.eAlive : now > S.enemyDownUntil;
     const zone = canHit ? hitTest(pt) : null;
     if (zone) { hits.push(zone); dmgNumber(pt, w.dmg[zone], zone); sparks(pt, zone === 'head'); }
@@ -557,16 +625,17 @@ function botTick(now) {
 function resetState() {
   clearTimeout(reloadT[0]); clearTimeout(reloadT[1]);
   Object.assign(S, { xp: 0, streak: 0, paused: false, dead: false, kills: 0, eKills: 0, shots: 0, hits: 0, time: 0, reloading: false, firing: false, aiming: false, bloom: 0, enemyDownUntil: 0, eAlive: true, phase: 'fight', role: null, w: 'ak', swap: 0, away: false, darkSince: 0 });
-  resetInv(); buildAmmoBar(); removeCrate(); hideTargets(); S.score = 0; $('vig').style.opacity = 0; $('dark').classList.remove('on');
+  resetInv(); buildAmmoBar(); removeCrate(); clearDrones(); S.score = 0; S.wave = 0; S.nades = 2; S.flashes = 2; nade = null; nadeMesh.visible = false; $('threat').className = 'sh'; $('vig').style.opacity = 0; $('dark').classList.remove('on');
 }
 function startSolo() {
   resetState(); Object.assign(S, { net: false, mode: 'solo', maxHp: BOT.playerHp, hp: BOT.playerHp, emax: BOT.enemyHp, ehp: BOT.enemyHp, botNext: performance.now() + 3000, crateNext: performance.now() + 15000 });
   enterGame();
 }
 function startRange() {
-  resetState(); Object.assign(S, { net: false, mode: 'range', maxHp: BOT.playerHp, hp: BOT.playerHp, left: 60000 });
-  for (const k of WKEYS) S.inv[k].mags = 9;
-  enterGame(); targets.forEach(placeTarget); banner('HEDEFLERİ VUR · 60 SN', 1800); sfx.go();
+  resetState(); Object.assign(S, { net: false, mode: 'range', maxHp: BOT.playerHp, hp: BOT.playerHp, crateNext: performance.now() + 25000 });
+  for (const k of WKEYS) S.inv[k].mags = 5;
+  rangeFwd.set(0, 0, -1).applyQuaternion(devQ); rangeFwd.y = 0; if (rangeFwd.lengthSq() < 1e-4) rangeFwd.set(0, 0, -1); rangeFwd.normalize();   // drone'lar oyuncunun baktığı yönde belirir
+  enterGame(); startWave();
 }
 function startNetMatch(m) {
   resetState(); Object.assign(S, { net: true, mode: m.mode, maxHp: m.hp, emax: m.hp, left: m.left, phase: m.phase });
@@ -642,8 +711,7 @@ function frame() {
     S.time += Math.min(rawDt, 0.5);
     if (S.firing && w.auto) fire(now);
     if (S.mode === 'range') {
-      S.left -= rawDt * 1000;
-      if (S.left <= 0) { const acc = S.shots ? Math.round(S.hits / S.shots * 100) : 0; hideTargets(); finish('SÜRE DOLDU', `Puan: ${S.score} · İsabet: %${acc}`); }
+      dronesUpdate(dt, now); if (!S.dead && !S.crate && now > S.crateNext) spawnCrate({ id: now, kind: Math.random() < 0.7 ? 'hp' : 'ammo', yaw: Math.random() * 120 - 60, pitch: Math.random() * 15 });
     } else if (!S.net) { botTick(now); if (!S.crate && now > S.crateNext) spawnCrate({ id: now, kind: Math.random() < 0.5 ? 'hp' : 'ammo', yaw: Math.random() * 220 - 110, pitch: Math.random() * 25 - 5 }); }
     awayCheck(now);
     if (S.hp / S.maxHp < 0.3 && S.hp > 0 && now - beatAt > 900) { beatAt = now; sfx.beat(); }
@@ -662,6 +730,9 @@ function frame() {
   dQ.copy(prevQ).invert().multiply(devQ); prevQ.copy(devQ);
   sway.x += (clamp(-dQ.y * 0.9, -0.02, 0.02) - sway.x) * Math.min(1, dt * 7); sway.y += (clamp(dQ.x * 0.9, -0.02, 0.02) - sway.y) * Math.min(1, dt * 7);
   world.quaternion.copy(devQ).invert();
+  // telefonu yana yatırınca silah da o yöne yatıp kayar (köşeden bakma hissi)
+  const tilt = gyro ? -Math.asin(clamp(_lr.set(1, 0, 0).applyQuaternion(devQ).y, -1, 1)) : 0, dead = Math.abs(tilt) < 0.07 ? 0 : tilt - Math.sign(tilt) * 0.07;
+  S.lean += (clamp(dead, -0.6, 0.6) * LEAN_DIR - S.lean) * Math.min(1, dt * 8);
 
   const asp = camera.aspect, baseFov = asp >= 1 ? 50 : THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(rad(25)) * Math.min(1.9, 1.15 / asp)));
   camera.fov = baseFov - ADS.fov * S.ads; camera.updateProjectionMatrix();
@@ -669,8 +740,9 @@ function frame() {
   gunPivot.visible = !scoped;
   const pf = asp < 1 ? (1 - S.ads) * clamp((1 - asp) * 2.2, 0, 1) : 0;
   gunPivot.position.set(ADS.x * S.ads + PORT.x * pf + Math.sin(t * 1.3) * 0.0015 * idle + sway.x, ADS.y * S.ads + PORT.y * pf + Math.sin(t * 2.1) * 0.0012 * idle + sway.y - dip, ADS.z * S.ads + PORT.z * pf + S.kick * 0.012 * (1 - S.ads * 0.5));
-  gunPivot.rotation.set(S.kick * 0.035 * (1 - S.ads * 0.5) + ADS.rx * S.ads + dip * 3, ADS.ry * S.ads - sway.x * 2, 0);
-  for (const m of targets) if (m.visible) { const u = m.userData; u.grow = Math.min(1, u.grow + dt * 4); m.scale.setScalar(u.grow); m.position.copy(u.base); m.position.y += Math.sin(t * 1.6 + u.base.x * 3) * 0.12; }
+  gunPivot.position.x += S.lean * 0.07 * (1 - S.ads * 0.6); gunPivot.position.y -= Math.abs(S.lean) * 0.02;
+  gunPivot.rotation.set(S.kick * 0.035 * (1 - S.ads * 0.5) + ADS.rx * S.ads + dip * 3, ADS.ry * S.ads - sway.x * 2, -S.lean * 0.55);
+  nadeUpdate(dt);
   if (S.crate) { crateShown += (S.crate.dist - crateShown) * Math.min(1, dt * 6); crateMesh.position.copy(crateDir).multiplyScalar(crateShown); crateMesh.rotation.y += dt * 1.2; crateMesh.rotation.x = Math.sin(t * 1.5) * 0.15; crateGlow.material.opacity = 0.28 + Math.sin(t * 4) * 0.1; }
   gear.update(gearOn && live && S.lm && S.phase !== 'hide' ? S.lm.map(toScreen) : null, dt);
   mixer?.update(dt); fxUpdate(dt); sampleLight(now);
@@ -710,7 +782,7 @@ function frame() {
     const dark = S.phase === 'hide' && S.role === 'seeker' && !S.dead; $('dark').classList.toggle('on', dark);
     if (dark) { $('darkT').textContent = 'GÖZLERİNİ KAPAT · RAKİP SAKLANIYOR'; $('darkN').textContent = Math.ceil(S.left / 1000); }
     else if (S.phase === 'hide' && S.role === 'hider' && !toastSticky) { const te = $('toast'); te.textContent = 'SAKLAN · ' + Math.ceil(S.left / 1000) + ' SN'; te.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => te.classList.remove('on'), 600); }
-  } else $('timer').textContent = fmt(S.mode === 'range' ? Math.max(0, S.left) / 1000 : S.time);
+  } else $('timer').textContent = fmt(S.time);
 
   if (DEBUG) {
     dctx.clearRect(0, 0, innerWidth, innerHeight);
@@ -730,7 +802,8 @@ function hold(el, down, up) {
 hold($('fireBtn'), () => { S.firing = true; fire(performance.now()); }, () => { S.firing = false; });
 hold($('aimBtn'), () => { if (canShoot()) S.aiming = true; }, () => { S.aiming = false; });
 hold($('relBtn'), reload); hold($('swapBtn'), swapWeapon);
-addEventListener('keydown', e => { if (e.repeat || e.target.tagName === 'INPUT') return; if (e.code === 'Space') { S.firing = true; fire(performance.now()); } if (e.code === 'KeyR') reload(); if (e.code === 'KeyQ') swapWeapon(); if (e.code === 'ShiftLeft') S.aiming = true; });
+hold($('nadeBtn'), () => throwNade('nade')); hold($('flashBtn'), () => throwNade('flash'));
+addEventListener('keydown', e => { if (e.repeat || e.target.tagName === 'INPUT') return; if (e.code === 'Space') { S.firing = true; fire(performance.now()); } if (e.code === 'KeyR') reload(); if (e.code === 'KeyQ') swapWeapon(); if (e.code === 'KeyG') throwNade('nade'); if (e.code === 'KeyF') throwNade('flash'); if (e.code === 'ShiftLeft') S.aiming = true; });
 addEventListener('keyup', e => { if (e.code === 'Space') S.firing = false; if (e.code === 'ShiftLeft') S.aiming = false; });
 for (const ev of ['contextmenu', 'gesturestart', 'dblclick']) document.addEventListener(ev, e => e.preventDefault());
 document.addEventListener('touchmove', e => { if (!e.target.closest('.scr')) e.preventDefault(); }, { passive: false });
@@ -814,10 +887,10 @@ try { if (!localStorage.getItem('ard_safe')) $('safety').hidden = false; } catch
 $('safeBtn').addEventListener('click', () => { $('safety').hidden = true; try { localStorage.setItem('ard_safe', '1'); } catch (_) {} });
 renderProfile();
 
-Promise.all([gunReady, poseReady, sndReady]).then(() => {
+Promise.all([gunReady, poseReady, sndReady, droneReady]).then(() => {
   setMenuBusy(false); $('soloBtn').textContent = 'ANTRENMAN (BOT)';
   if (qs.has('autostart')) $('soloBtn').click();
 }).catch(e => { $('startMsg').textContent = 'Yükleme hatası: ' + (e?.message || e); $('soloBtn').textContent = 'HATA'; });
 
 ui(); frame();
-if (DEBUG) Object.assign(window, { __S: S, __ADS: ADS, __zones: bodyZones, __hit: hitTest, __fire: fire, __net: net, __swap: swapWeapon, __spawnCrate: spawnCrate, __crate: crateScreen, __step: onStep, __range: startRange, __targets: targets, __scr: scr, __P: P, __skin: applySkin, __finish: finish, __PORT: PORT });
+if (DEBUG) Object.assign(window, { __S: S, __ADS: ADS, __zones: bodyZones, __hit: hitTest, __fire: fire, __net: net, __swap: swapWeapon, __spawnCrate: spawnCrate, __crate: crateScreen, __step: onStep, __range: startRange, __drones: drones, __scr: scr, __nade: throwNade, __P: P, __skin: applySkin, __finish: finish, __PORT: PORT });

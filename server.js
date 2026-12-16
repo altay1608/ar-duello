@@ -144,6 +144,10 @@ const H = {
     for (const z of hits) if (ZONES.includes(z)) { dmg += w.dmg[z]; if (!best || ZONES.indexOf(z) < ZONES.indexOf(best)) best = z; }
     if (dmg > 0 && o) damage(r, p, o, dmg, best);
   },
+  flash(p) {                                                       // flaş bombası: rakibin ekranı beyazlar
+    const r = p.room, t = now(); if (!r || r.state !== 'playing' || !p.alive || r.phase === 'hide' || p.role === 'hider' || t - (p.lastFlash || 0) < 6000) return;
+    p.lastFlash = t; const o = other(r, p); if (o) send(o, { t: 'flash' });
+  },
   away(p, m) { const r = p.room; if (!r) return; p.awaySince = m.v ? (p.awaySince || now()) : 0; if (r.state === 'playing') cast(r, stateMsg(r)); },
   pickup(p, m) {
     const r = p.room; if (!r || r.state !== 'playing' || !r.crate || r.crate.id !== m.id || !p.alive) return;

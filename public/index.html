@@ -123,7 +123,17 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;overscroll-behavi
 #stage.low{filter:saturate(.45) brightness(.82)}
 #vig.pulse{animation:vp .9s ease-in-out infinite}
 @keyframes vp{0%,100%{opacity:.28}50%{opacity:.55}}
-#fireBtn.off,#aimBtn.off{opacity:.3}
+#fireBtn.off,#aimBtn.off,#nadeBtn.off,#flashBtn.off{opacity:.3}
+#nadeBtn,#flashBtn{width:50px;height:50px;font-size:8px;letter-spacing:.08em;left:max(40px,calc(env(safe-area-inset-left) + 26px));line-height:1.1}
+#nadeBtn{bottom:max(116px,calc(env(safe-area-inset-bottom) + 104px))}
+#flashBtn{bottom:max(176px,calc(env(safe-area-inset-bottom) + 164px))}
+#nadeBtn b,#flashBtn b{position:absolute;right:-4px;top:-4px;min-width:17px;height:17px;border-radius:9px;background:#fff;color:#0a0c10;font-size:10px;line-height:17px;letter-spacing:0}
+#threat{top:38%;font-size:13px;font-weight:900;letter-spacing:.14em;color:#ff5a5a;opacity:0;white-space:nowrap}
+#threat.l{left:max(34px,env(safe-area-inset-left));opacity:1;animation:bl .5s steps(2) infinite}
+#threat.r{right:max(54px,env(safe-area-inset-right));opacity:1;animation:bl .5s steps(2) infinite}
+.boom{position:absolute;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;background:radial-gradient(circle,#fff 0,#ffd27a 30%,#ff7a1a 55%,rgba(255,60,0,0) 72%);animation:bm .55s ease-out forwards;will-change:transform,opacity}
+.boom.fl{background:radial-gradient(circle,#fff 0,#fff 40%,rgba(255,255,255,0) 70%)}
+@keyframes bm{to{transform:scale(11);opacity:0}}
 /* menü ve lobi */
 .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center}
 .go.sec{background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.7)}
@@ -180,6 +190,9 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;overscroll-behavi
   <div id="warn" class="sh"></div>
   <div id="banner" class="sh"></div>
   <div id="nums"></div>
+  <div id="threat" class="sh"></div>
+  <button id="nadeBtn" class="btn" aria-label="Bomba at">BOMBA<b id="nadeN">2</b></button>
+  <button id="flashBtn" class="btn" aria-label="Flaş bombası at">FLAŞ<b id="flashN">2</b></button>
   <button id="aimBtn" class="btn">NİŞAN</button>
   <button id="swapBtn" class="btn" aria-label="Silah değiştir">⇅</button>
   <button id="relBtn" class="btn" aria-label="Şarjör değiştir">⟳</button>
@@ -195,7 +208,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;overscroll-behavi
   <div class="row"><input id="nameInp" class="inp" maxlength="14" placeholder="Adın" autocomplete="off"><button id="armoryBtn" class="go sec sm">SİLAHLIK</button></div>
   <div class="row">
     <button id="soloBtn" class="go" disabled>YÜKLENİYOR…</button>
-    <button id="rangeBtn" class="go sec sm" disabled>HEDEF TALİMİ</button>
+    <button id="rangeBtn" class="go sec sm" disabled>DRONE SAVAŞI</button>
   </div>
   <div class="seg" id="modeSeg">
     <button data-m="timed" class="on">SÜRELİ 3 DK</button><button data-m="onelife">TEK CAN</button><button data-m="hunt">SAKLAMBAÇ</button>
