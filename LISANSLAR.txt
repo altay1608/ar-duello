@@ -5,6 +5,19 @@ AR Düello - kullanılan hazır içerikler
   Ticari kullanım serbest; yapımcı adı uygulama içinde görünür olmalı (menüde yazıyor). Dokular küçültüldü.
   Alındığı yer: github.com/mohsenheydari/three-fps
 
+Drone (public/assets/drone.glb)
+  "Recon drone" - joopjp67 (Sketchfab, https://sketchfab.com/3d-models/recon-drone-7ba93607ff9546dca81cc58d9455e83f) - CC BY 4.0
+  Pervane kanatları çıkarıldı (oyunda dönen iz olarak çiziliyor), ağ ve dokular küçültüldü.
+
+El bombası (public/assets/m67.glb)
+  "M67 GRENADE" - Tiago Lopes (Sketchfab, https://sketchfab.com/3d-models/m67-grenade-d202644dfaf441a0a145befbd7add45a) - CC BY 4.0. Dokular küçültüldü.
+
+Flaş bombası (public/assets/m84.glb)
+  "M84 Stun grenade / Flashbang" - LeroyCake (Sketchfab, https://sketchfab.com/3d-models/m84-stun-grenade-flashbang-791856c40ca547648076040540931f30) - CC BY 4.0. Dokular küçültüldü.
+
+Patlama dumanı ve alevi (public/assets/fx_*.webp)
+  Kenney "Particle Pack" - CC0 (kenney.nl)
+
 Şarjör, isabet, eleme sesleri (weapon_change / enemy_hurt / enemy_destroy)
   Kenney "Starter Kit FPS" - CC0 (github.com/KenneyNL/Starter-Kit-FPS)
 

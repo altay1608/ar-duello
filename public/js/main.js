@@ -302,14 +302,24 @@ function scr(mesh) {
    Drone'lar oyuncunun etrafında uçar, şarj olup ateş eder; dalga dalga artarlar. */
 const DR = { hp: 60, dmg: 10, start: 7.5, near: 3.4 };
 let droneProto = null; const drones = [], rangeFwd = new THREE.Vector3(0, 0, -1), _fz = new THREE.Vector3(0, 0, 1);
-const droneReady = new Promise((res, rej) => new GLTFLoader().load('assets/drone.glb', g => { droneProto = g.scene; droneProto.traverse(o => { if (o.isMesh) o.frustumCulled = false; }); res(); }, undefined, rej));
+const DK = 0.13, ROTORS = [[3.15, 1.32], [-3.15, 1.32], [3.15, -1.3], [-3.15, -1.3]];   // model birimi -> metre, pervane göbekleri
+const droneReady = new Promise((res, rej) => new GLTFLoader().load('assets/drone.glb', g => { const m = g.scene; m.scale.setScalar(DK); m.position.y = -0.5 * DK; droneProto = new THREE.Group(); droneProto.add(m); droneProto.traverse(o => { if (o.isMesh) o.frustumCulled = false; }); res(); }, undefined, rej));
+function rotorTexture() {                                // dönen pervanenin bulanık izi
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.translate(64, 64);
+  const g = x.createRadialGradient(0, 0, 4, 0, 0, 62); g.addColorStop(0, 'rgba(20,22,26,.55)'); g.addColorStop(0.75, 'rgba(20,22,26,.2)'); g.addColorStop(1, 'rgba(20,22,26,0)');
+  x.fillStyle = g; x.beginPath(); x.arc(0, 0, 62, 0, 6.3); x.fill();
+  for (let i = 0; i < 3; i++) { x.rotate(Math.PI * 2 / 3); const b = x.createLinearGradient(0, -9, 0, 9); b.addColorStop(0, 'rgba(10,10,12,0)'); b.addColorStop(0.5, 'rgba(10,10,12,.5)'); b.addColorStop(1, 'rgba(10,10,12,0)'); x.fillStyle = b; x.fillRect(4, -9, 56, 18); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const rotorGeo = new THREE.CircleGeometry(1.05 * DK, 20), rotorMat = new THREE.MeshBasicMaterial({ map: rotorTexture(), transparent: true, depthWrite: false, side: THREE.DoubleSide });
 function dirAt(yaw, pitch) { const d = rangeFwd.clone().applyAxisAngle(_up, rad(-yaw)); d.y = Math.tan(rad(pitch)); return d.normalize(); }
 function spawnDrone() {
-  const g = droneProto.clone(true); g.scale.setScalar(0.01);
+  const g = droneProto.clone(true); g.scale.setScalar(0.01); const rot = [];
+  for (const [x, z] of ROTORS) { const r = new THREE.Mesh(rotorGeo, rotorMat); r.position.set(x * DK, 0.3 * DK, z * DK); r.rotation.x = -Math.PI / 2; r.rotation.z = Math.random() * 6; g.add(r); rot.push(r); }
   const eye = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTexture(), color: 0xff3020, blending: THREE.AdditiveBlending, transparent: true, depthTest: false, opacity: 0 }));
-  eye.position.set(0, 0.3, 0.4); eye.scale.setScalar(0.5); g.add(eye); world.add(g);
+  eye.position.set(0, -0.04, 0.28); eye.scale.setScalar(0.12); g.add(eye); world.add(g);
   const wide = gyro ? 80 : 16;
-  drones.push({ g, eye, hp: DR.hp + S.wave * 12, yaw: (Math.random() * 2 - 1) * wide, pitch: gyro ? Math.random() * 22 : Math.random() * 8 - 2, dist: DR.start + Math.random() * 1.5,
+  drones.push({ g, eye, rot, hp: DR.hp + S.wave * 12, yaw: (Math.random() * 2 - 1) * wide, pitch: gyro ? Math.random() * 22 : Math.random() * 8 - 2, dist: DR.start + Math.random() * 1.5,
     t: Math.random() * 6, grow: 0, charge: 0, nextFire: performance.now() + 1800 + Math.random() * 2600, hitAt: 0 });
 }
 function clearDrones() { for (const d of drones) world.remove(d.g); drones.length = 0; }
@@ -317,11 +327,11 @@ function startWave() {
   S.wave++; S.waveLeft = Math.min(2 + S.wave, 9); banner('DALGA ' + S.wave, 1500); sfx.go();
   for (let i = 0; i < S.waveLeft; i++) setTimeout(() => { if (S.mode === 'range' && S.running && !S.dead) spawnDrone(); }, i * 900);
 }
-function droneScreen(d) { const p = scr(d.g), r = 0.42 * 1.3 / (p.d * 2 * Math.tan(rad(camera.fov / 2))) * innerHeight; return { x: p.x, y: p.y - r * 0.5, r, front: p.front, side: p.side }; }
+function droneScreen(d) { const p = scr(d.g), r = 0.42 / (p.d * 2 * Math.tan(rad(camera.fov / 2))) * innerHeight; return { x: p.x, y: p.y, r, front: p.front, side: p.side }; }
 function droneDamage(d, dmg, pt) {
   d.hp -= dmg; d.hitAt = performance.now(); dmgNumber(pt, dmg, 'torso'); sparks(pt, false);
   if (d.hp > 0) return;
-  world.remove(d.g); drones.splice(drones.indexOf(d), 1); S.score += 100; S.kills++; S.waveLeft--;
+  blastAt(d.g.position, 0.45); world.remove(d.g); drones.splice(drones.indexOf(d), 1); S.score += 100; S.kills++; S.waveLeft--;
   addXp(XP.botKill, 'DRONE'); sparks(pt, true); sfx.down(); flashScreen(0.08);
   if (S.waveLeft <= 0) { S.score += 50 * S.wave; for (const k of WKEYS) S.inv[k].mags++; S.nades = Math.min(3, S.nades + 1); toast('DALGA TEMİZ · +1 ŞARJÖR · +1 BOMBA', 2000); setTimeout(() => { if (S.mode === 'range' && S.running && !S.dead) startWave(); }, 2200); }
 }
@@ -339,10 +349,11 @@ function dronesUpdate(dt, now) {
     d.t += dt; d.grow = Math.min(1, d.grow + dt * 2.5); d.dist = Math.max(DR.near, d.dist - dt * 0.22);
     const dir = dirAt(d.yaw + Math.sin(d.t * 0.7) * 16, d.pitch + Math.sin(d.t * 1.3) * 3.5);
     d.g.position.copy(dir).multiplyScalar(d.dist); d.g.quaternion.setFromUnitVectors(_fz, dir.clone().negate());
-    d.g.scale.setScalar(1.3 * d.grow * (now - d.hitAt < 90 ? 1.18 : 1));
+    d.g.rotateZ(Math.cos(d.t * 0.7) * 0.24); d.g.rotateX(0.1 + Math.sin(d.t * 1.3) * 0.05); for (const r of d.rot) r.rotation.z += dt * 38;   // dönüşe yatar, pervaneler döner
+    d.g.scale.setScalar(d.grow * (now - d.hitAt < 90 ? 1.12 : 1));
     if (!d.charge && now > d.nextFire && d.grow >= 1) { d.charge = 0.75; tone(900, 0.5, { type: 'square', gain: 0.05, to: 1700 }); }
     if (d.charge) {
-      d.charge -= dt; d.eye.material.opacity = 1 - Math.max(0, d.charge) / 0.75; d.eye.scale.setScalar(0.4 + (1 - d.charge / 0.75) * 0.9);
+      d.charge -= dt; d.eye.material.opacity = 1 - Math.max(0, d.charge) / 0.75; d.eye.scale.setScalar(0.1 + (1 - d.charge / 0.75) * 0.28);
       const p = scr(d.g); if (!p.front || p.x < 0 || p.x > innerWidth) threat = p.side < 0 ? 'l' : 'r';
       if (d.charge <= 0) {
         d.charge = 0; d.eye.material.opacity = 0; d.nextFire = now + 2000 + Math.random() * 2200 - Math.min(900, S.wave * 90);
@@ -357,12 +368,43 @@ function dronesUpdate(dt, now) {
 
 /* ================= bomba ve flaş bombası =================
    Nişangahın olduğu yere atılır; patlama alanındaki herkes etkilenir. */
-const nadeMesh = new THREE.Mesh(new THREE.SphereGeometry(0.035, 14, 10), new THREE.MeshStandardMaterial({ color: 0x2f3a2a, roughness: 0.6, metalness: 0.3 }));
-nadeMesh.visible = false; camera.add(nadeMesh); let nade = null;
+const nadeMesh = new THREE.Group(), nadeModel = {}; nadeMesh.visible = false; camera.add(nadeMesh); let nade = null;
+for (const [k, file, h] of [['nade', 'm67.glb', 0.085], ['flash', 'm84.glb', 0.12]]) new GLTFLoader().load('assets/' + file, g => {   // M67 el bombası, M84 flaş bombası
+  const m = g.scene, b = new THREE.Box3().setFromObject(m), sz = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3()), sc = h / sz.y, w = new THREE.Group();
+  m.scale.setScalar(sc); m.position.copy(c).multiplyScalar(-sc); m.traverse(o => { if (o.isMesh) o.frustumCulled = false; }); w.add(m); w.visible = false; nadeMesh.add(w); nadeModel[k] = w;
+});
+const fxTex = {}; for (const k of ['smoke', 'fire', 'flare']) { fxTex[k] = new THREE.TextureLoader().load('assets/fx_' + k + '.webp'); fxTex[k].colorSpace = THREE.SRGBColorSpace; }
+const blasts = [];
+function puff(tex, pos, o) {                             // tek duman/alev parçası
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: fxTex[tex], color: o.color, transparent: true, opacity: 0, depthWrite: false, depthTest: false, rotation: Math.random() * 6.28, blending: o.add ? THREE.AdditiveBlending : THREE.NormalBlending }));
+  s.position.copy(pos); s.renderOrder = o.add ? 4 : 3; world.add(s); blasts.push({ s, t: -(o.delay || 0), v: o.v || new THREE.Vector3(), spin: (Math.random() - 0.5) * 0.8, ...o });
+}
+function rv(k, up) { return new THREE.Vector3((Math.random() - 0.5) * k, (Math.random() - 0.3) * k + up, (Math.random() - 0.5) * k); }
+function blastAt(p, R, kind) {                           // p: world grubunun içinde konum, R: metre
+  if (kind === 'flash') {
+    puff('flare', p, { life: 0.6, s0: R * 3, s1: R * 16, o: 1, add: true, color: 0xffffff });
+    for (let i = 0; i < 4; i++) puff('smoke', p, { life: 1.6, s0: R, s1: R * 3.5, o: 0.45, color: 0xdfe3e8, v: rv(0.6, 0.3), delay: 0.05 });
+    return;
+  }
+  puff('flare', p, { life: 0.22, s0: R * 2, s1: R * 9, o: 1, add: true, color: 0xffe2b0 });
+  for (let i = 0; i < 6; i++) puff('fire', p.clone().add(rv(R * 0.5, 0)), { life: 0.45 + Math.random() * 0.3, s0: R * 0.8, s1: R * 3.2, o: 1, add: true, color: i % 2 ? 0xff9a3c : 0xffc46a, v: rv(R * 2.2, R * 0.8) });
+  for (let i = 0; i < 9; i++) puff('smoke', p.clone().add(rv(R * 0.6, 0)), { life: 1.3 + Math.random() * 1.0, s0: R * 1.2, s1: R * 4.6, o: 0.6, color: i % 3 ? 0x25221f : 0x4a4540, v: rv(R * 1.4, R * 0.9), delay: 0.06 + Math.random() * 0.12 });
+}
+function blastUpdate(dt) {
+  for (let i = blasts.length - 1; i >= 0; i--) {
+    const f = blasts[i]; f.t += dt; if (f.t < 0) continue; const k = f.t / f.life;
+    if (k >= 1) { world.remove(f.s); f.s.material.dispose(); blasts.splice(i, 1); continue; }
+    f.s.position.addScaledVector(f.v, dt); f.v.multiplyScalar(Math.max(0, 1 - dt * 1.8)); f.s.material.rotation += f.spin * dt;
+    f.s.scale.setScalar(f.s0 + (f.s1 - f.s0) * (1 - (1 - k) ** 3)); f.s.material.opacity = f.o * (f.add ? (1 - k) ** 1.5 : Math.min(1, k * 8) * (1 - k) ** 1.2);
+  }
+}
+function clearBlasts() { for (const f of blasts) { world.remove(f.s); f.s.material.dispose(); } blasts.length = 0; }
+const _np = new THREE.Vector3();
 function throwNade(kind) {
   if (nade || !alive() || S.paused || !canShoot() || S.away) return;
   const left = kind === 'flash' ? 'flashes' : 'nades'; if (S[left] <= 0) { sfx.dry(); return; }
-  S[left]--; nade = { kind, t: 0 }; nadeMesh.material.color.set(kind === 'flash' ? 0xd8dde6 : 0x2f3a2a); nadeMesh.visible = true;
+  S[left]--; nade = { kind, t: 0 }; for (const k in nadeModel) nadeModel[k].visible = k === kind; nadeMesh.rotation.set(0.4, 0, 0.3); nadeMesh.visible = true;
+  tone(2400, 0.05, { type: 'square', gain: 0.05 }); tone(1500, 0.07, { type: 'triangle', gain: 0.07, at: 0.06 });   // pim ve kaşık
   noise(0.12, { gain: 0.2, lp: 1800 }); buzz(1); ui();
 }
 function inBlast(R) {                                    // rakibin gövdesi ya da kafası patlama alanında mı
@@ -372,10 +414,10 @@ function inBlast(R) {                                    // rakibin gövdesi ya 
 }
 function explode(kind) {
   const c = { x: innerWidth / 2, y: innerHeight / 2 }, R = shortSide() * 0.3, now = performance.now(), b = document.createElement('div');
-  b.className = 'boom' + (kind === 'flash' ? ' fl' : ''); b.style.left = c.x + 'px'; b.style.top = c.y + 'px'; $('nums').appendChild(b); setTimeout(() => b.remove(), 600);
+  camera.updateMatrixWorld(); world.updateMatrixWorld(); blastAt(world.worldToLocal(camera.localToWorld(_np.set(0, 0, -5.85))).clone(), 0.55, kind);
   S.kick = 2.6; buzz(3);
-  if (kind === 'flash') { tone(3200, 0.5, { gain: 0.12, to: 2600 }); noise(0.2, { gain: 0.5, lp: 6000 }); flashScreen(0.35); }
-  else { noise(0.5, { gain: 1, lp: 420 }); noise(0.12, { gain: 0.8, lp: 5000 }); tone(90, 0.5, { gain: 0.7, to: 30 }); sparks(c, true); flashScreen(0.18); }
+  if (kind === 'flash') { tone(3200, 0.5, { gain: 0.12, to: 2600 }); noise(0.2, { gain: 0.5, lp: 6000 }); noise(0.35, { gain: 0.7, lp: 900 }); flashScreen(0.65); }
+  else { noise(0.5, { gain: 1, lp: 420 }); noise(0.12, { gain: 0.8, lp: 5000 }); noise(1.6, { gain: 0.6, lp: 160 }); tone(90, 0.5, { gain: 0.7, to: 30 }); tone(48, 0.9, { gain: 0.5, to: 24 }); sparks(c, true); flashScreen(0.18); }
   if (S.mode === 'range') {
     for (const d of [...drones]) { const p = droneScreen(d); if (!p.front || dist(c, p) > R + p.r) continue; if (kind === 'flash') { d.charge = 0; d.eye.material.opacity = 0; d.nextFire = now + 4500; } else droneDamage(d, 150, p); }
     return;
@@ -387,7 +429,7 @@ function explode(kind) {
 }
 function nadeUpdate(dt) {
   if (!nade) return; nade.t += dt / 0.65; const k = Math.min(1, nade.t);
-  nadeMesh.position.set(0.12 * (1 - k), -0.16 + 0.16 * k + Math.sin(k * Math.PI) * 0.5, -0.35 - 5.5 * k); nadeMesh.scale.setScalar(1 + k * 3);
+  nadeMesh.position.set(0.12 * (1 - k), -0.16 + 0.16 * k + Math.sin(k * Math.PI) * 0.5, -0.35 - 5.5 * k); nadeMesh.scale.setScalar(1 + k * 3); nadeMesh.rotation.x += dt * 11; nadeMesh.rotation.z += dt * 4;
   if (k >= 1) { nadeMesh.visible = false; const kind = nade.kind; nade = null; explode(kind); ui(); }
 }
 function blinded() {                                     // rakibin flaş bombası
@@ -625,7 +667,7 @@ function botTick(now) {
 function resetState() {
   clearTimeout(reloadT[0]); clearTimeout(reloadT[1]);
   Object.assign(S, { xp: 0, streak: 0, paused: false, dead: false, kills: 0, eKills: 0, shots: 0, hits: 0, time: 0, reloading: false, firing: false, aiming: false, bloom: 0, enemyDownUntil: 0, eAlive: true, phase: 'fight', role: null, w: 'ak', swap: 0, away: false, darkSince: 0 });
-  resetInv(); buildAmmoBar(); removeCrate(); clearDrones(); S.score = 0; S.wave = 0; S.nades = 2; S.flashes = 2; nade = null; nadeMesh.visible = false; $('threat').className = 'sh'; $('vig').style.opacity = 0; $('dark').classList.remove('on');
+  resetInv(); buildAmmoBar(); removeCrate(); clearDrones(); S.score = 0; S.wave = 0; S.nades = 2; S.flashes = 2; nade = null; nadeMesh.visible = false; clearBlasts(); $('threat').className = 'sh'; $('vig').style.opacity = 0; $('dark').classList.remove('on');
 }
 function startSolo() {
   resetState(); Object.assign(S, { net: false, mode: 'solo', maxHp: BOT.playerHp, hp: BOT.playerHp, emax: BOT.enemyHp, ehp: BOT.enemyHp, botNext: performance.now() + 3000, crateNext: performance.now() + 15000 });
@@ -742,7 +784,7 @@ function frame() {
   gunPivot.position.set(ADS.x * S.ads + PORT.x * pf + Math.sin(t * 1.3) * 0.0015 * idle + sway.x, ADS.y * S.ads + PORT.y * pf + Math.sin(t * 2.1) * 0.0012 * idle + sway.y - dip, ADS.z * S.ads + PORT.z * pf + S.kick * 0.012 * (1 - S.ads * 0.5));
   gunPivot.position.x += S.lean * 0.07 * (1 - S.ads * 0.6); gunPivot.position.y -= Math.abs(S.lean) * 0.02;
   gunPivot.rotation.set(S.kick * 0.035 * (1 - S.ads * 0.5) + ADS.rx * S.ads + dip * 3, ADS.ry * S.ads - sway.x * 2, -S.lean * 0.55);
-  nadeUpdate(dt);
+  nadeUpdate(dt); blastUpdate(dt);
   if (S.crate) { crateShown += (S.crate.dist - crateShown) * Math.min(1, dt * 6); crateMesh.position.copy(crateDir).multiplyScalar(crateShown); crateMesh.rotation.y += dt * 1.2; crateMesh.rotation.x = Math.sin(t * 1.5) * 0.15; crateGlow.material.opacity = 0.28 + Math.sin(t * 4) * 0.1; }
   gear.update(gearOn && live && S.lm && S.phase !== 'hide' ? S.lm.map(toScreen) : null, dt);
   mixer?.update(dt); fxUpdate(dt); sampleLight(now);
@@ -893,4 +935,4 @@ Promise.all([gunReady, poseReady, sndReady, droneReady]).then(() => {
 }).catch(e => { $('startMsg').textContent = 'Yükleme hatası: ' + (e?.message || e); $('soloBtn').textContent = 'HATA'; });
 
 ui(); frame();
-if (DEBUG) Object.assign(window, { __S: S, __ADS: ADS, __zones: bodyZones, __hit: hitTest, __fire: fire, __net: net, __swap: swapWeapon, __spawnCrate: spawnCrate, __crate: crateScreen, __step: onStep, __range: startRange, __drones: drones, __scr: scr, __nade: throwNade, __P: P, __skin: applySkin, __finish: finish, __PORT: PORT });
+if (DEBUG) Object.assign(window, { __S: S, __ADS: ADS, __zones: bodyZones, __hit: hitTest, __fire: fire, __net: net, __swap: swapWeapon, __spawnCrate: spawnCrate, __crate: crateScreen, __step: onStep, __range: startRange, __drones: drones, __scr: scr, __nade: throwNade, __blasts: blasts, __nadeMesh: nadeMesh, __P: P, __skin: applySkin, __finish: finish, __PORT: PORT });
