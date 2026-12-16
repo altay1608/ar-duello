@@ -44,5 +44,5 @@ maç dışı ve saklanma aşamasındaki atışları reddeder.
 
 ## Bilinen eksikler
 
-- Tabanca, pompalı ve keskin nişancı şimdilik AK-47 modelini gösterir; kendi modelleri gelince `main.js` içinde silaha göre model yüklenecek.
+- Her silahın kendi kollu, animasyonlu modeli var (AK-74M, FN 502, Remington 870, dürbünlü tüfek).
 - 2 oyuncu sınırı var. 3+ oyuncuda "kimi vurdum" ayrımı için oyuncuya özel işaret (renkli bant vb.) gerekir.

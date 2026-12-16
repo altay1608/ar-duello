@@ -18,7 +18,7 @@ const MODE_NAMES = { timed: 'SÜRELİ · 3 DAKİKA', onelife: 'TEK CAN', hunt: '
 
 const S = {
   running: false, paused: false, dead: false, net: false, mode: 'solo', phase: 'fight', role: null,
-  maxHp: 500, hp: 500, ehp: 500, emax: 500, eAlive: true, kills: 0, eKills: 0, shots: 0, hits: 0, time: 0, left: 0,
+  maxHp: 500, hp: 500, ehp: 500, emax: 500, eAlive: true, kills: 0, eKills: 0, shots: 0, hits: 0, time: 0, left: 0, dmgOut: 0, dmgIn: 0, heads: 0, best: 0, bestStreak: 0,
   w: 'ak', inv: {}, firing: false, aiming: false, reloading: false, swap: 0, lastShot: 0, bloom: 0, ads: 0, kick: 0,
   enemyDownUntil: 0, lm: null, lmAt: 0, botNext: 0, away: false, darkSince: 0, crate: null, crateNext: 0,
   score: 0, wave: 0, waveLeft: 0, lean: 0, nades: 2, flashes: 2, me: 0, foe: '', foeLvl: 0, forceZone: null, xp: 0, streak: 0, relStart: 0, relDur: 1,
@@ -63,6 +63,7 @@ const streakText = () => STREAK[Math.min(S.streak, STREAK.length - 1)];
    iPhone tarayıcısında (titreşim desteği olmadığı için) anahtar düğmesi tıkı kullanılır. */
 let hapLabel = null;
 function buzz(power = 1) {
+  if (P.vib === false) return;
   try {
     const H = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins?.Haptics : null;
     if (H) { H.impact({ style: power >= 2 ? 'HEAVY' : power >= 1 ? 'MEDIUM' : 'LIGHT' }); return; }
@@ -76,22 +77,24 @@ function buzz(power = 1) {
 }
 
 /* ================= ses ================= */
-let AC = null; const BUF = {}, rawSnd = {};
+let AC = null, OUT = null; const BUF = {}, rawSnd = {};
 const SND = { zap: 'assets/enemy_attack.mp3', reload: 'assets/weapon_change.mp3', hurt: 'assets/enemy_hurt.mp3', down: 'assets/enemy_destroy.mp3',
-  shot_ak: 'assets/shot_ak.mp3', shot_pistol: 'assets/shot_pistol.mp3', shot_shotgun: 'assets/shot_shotgun.mp3', shot_sniper: 'assets/shot_sniper.mp3' };   // gerçek silah kayıtları
+  shot_ak: 'assets/shot_ak.mp3', shot_pistol: 'assets/shot_pistol.mp3', shot_shotgun: 'assets/shot_shotgun.mp3', shot_sniper: 'assets/shot_sniper.mp3',
+  explosion: 'assets/explosion.mp3', flashbang: 'assets/flashbang.mp3', reload_mag: 'assets/reload_mag.mp3', rack: 'assets/rack.mp3', bolt: 'assets/bolt.mp3',
+  nade_bounce: 'assets/nade_bounce.mp3', body_hit: 'assets/body_hit.mp3', shell_in: 'assets/shell_in.mp3' };   // gerçek silah kayıtları
 const sndReady = Promise.all(Object.entries(SND).map(async ([k, u]) => { rawSnd[k] = await (await fetch(u)).arrayBuffer(); }));
 async function initAudio() {
   if (AC) { AC.resume(); return; }
-  AC = new (window.AudioContext || window.webkitAudioContext)();
+  AC = new (window.AudioContext || window.webkitAudioContext)(); OUT = AC.createGain(); OUT.gain.value = P.vol ?? 1; OUT.connect(AC.destination);
   await sndReady;
   await Promise.all(Object.keys(rawSnd).map(k => new Promise(res => AC.decodeAudioData(rawSnd[k].slice(0), b => { BUF[k] = b; res(); }, () => res()))));
 }
-function play(name, { gain = 1, rate = 1, lp = 0 } = {}) {
+function play(name, { gain = 1, rate = 1, lp = 0, at = 0 } = {}) {
   if (!AC || !BUF[name]) return;
   const s = AC.createBufferSource(); s.buffer = BUF[name]; s.playbackRate.value = rate;
   const g = AC.createGain(); g.gain.value = gain; let node = s;
   if (lp) { const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; node.connect(f); node = f; }
-  node.connect(g); g.connect(AC.destination); s.start();
+  node.connect(g); g.connect(OUT); s.start(AC.currentTime + at);
 }
 function tone(freq, dur, { type = 'sine', gain = 0.2, to = 0, at = 0 } = {}) {
   if (!AC) return;
@@ -99,7 +102,7 @@ function tone(freq, dur, { type = 'sine', gain = 0.2, to = 0, at = 0 } = {}) {
   o.type = type; o.frequency.setValueAtTime(freq, t);
   if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
   g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + dur + 0.02);
+  o.connect(g); g.connect(OUT); o.start(t); o.stop(t + dur + 0.02);
 }
 function noise(dur, { gain = 0.3, lp = 900, at = 0 } = {}) {
   if (!AC) return;
@@ -108,7 +111,7 @@ function noise(dur, { gain = 0.3, lp = 900, at = 0 } = {}) {
   const s = AC.createBufferSource(); s.buffer = b;
   const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp;
   const g = AC.createGain(); g.gain.value = gain;
-  s.connect(f); f.connect(g); g.connect(AC.destination); s.start(AC.currentTime + at);
+  s.connect(f); f.connect(g); g.connect(OUT); s.start(AC.currentTime + at);
 }
 const SHOT_VOL = { ak: 0.9, pistol: 0.9, shotgun: 1, sniper: 1 };
 const sfx = {
@@ -116,7 +119,7 @@ const sfx = {
   shot(k, g = 1) {
     if (BUF['shot_' + k]) {                                // gerçek kayıt varsa onu çal; rakibin atışı kısık ve boğuk gelir
       play('shot_' + k, { gain: (SHOT_VOL[k] || 1) * g, rate: 0.97 + Math.random() * 0.06, lp: g < 1 ? 2200 : 0 });
-      if (g === 1 && (k === 'shotgun' || k === 'sniper')) sfx.rack(k === 'shotgun' ? 0.32 : 0.45);
+      if (g === 1 && (k === 'shotgun' || k === 'sniper')) sfx.rack(k === 'shotgun' ? 0.32 : 0.45, k);
       return;
     }
     const w = WEAPONS[k], big = k === 'shotgun' ? 1.5 : k === 'sniper' ? 1.7 : k === 'pistol' ? 0.75 : 1, r = 0.95 + Math.random() * 0.1;
@@ -124,13 +127,16 @@ const sfx = {
     noise(0.14 * big, { gain: 0.7 * g * Math.min(1.3, big), lp: (k === 'pistol' ? 2600 : 1500) * r });   // gövde
     tone(170 * r / big, 0.12 * big, { gain: 0.5 * g, to: 45 });                           // alçak vuruş
     noise(0.32 * big, { gain: 0.16 * g * big, lp: 520, at: 0.03 });                       // oda yankısı
-    if (g === 1 && (k === 'shotgun' || k === 'sniper')) sfx.rack(k === 'shotgun' ? 0.32 : 0.45);
+    if (g === 1 && (k === 'shotgun' || k === 'sniper')) sfx.rack(k === 'shotgun' ? 0.32 : 0.45, k);
   },
-  rack(at = 0) { noise(0.05, { gain: 0.3, lp: 3000, at }); tone(240, 0.06, { type: 'square', gain: 0.07, at }); noise(0.05, { gain: 0.25, lp: 2500, at: at + 0.12 }); },
+  rack(at = 0, k = '') { const n = k === 'sniper' ? 'bolt' : 'rack'; if (BUF[n]) { play(n, { gain: 0.9, at }); return; } noise(0.05, { gain: 0.3, lp: 3000, at }); tone(240, 0.06, { type: 'square', gain: 0.07, at }); noise(0.05, { gain: 0.25, lp: 2500, at: at + 0.12 }); },
   dry() { tone(1800, 0.03, { type: 'square', gain: 0.08 }); noise(0.04, { gain: 0.15, lp: 4000 }); },
   hit() { tone(1250, 0.06, { type: 'triangle', gain: 0.22, to: 900 }); noise(0.04, { gain: 0.25, lp: 2400 }); },
   head() { tone(2100, 0.16, { type: 'triangle', gain: 0.24, to: 1500 }); tone(3150, 0.12, { gain: 0.1 }); tone(4200, 0.2, { gain: 0.05, at: 0.03 }); },
-  reload() { play('reload', { gain: 0.9 }); },
+  reload(k = '', dur = 2) {                            // şarjör sesi; pompalıda fişekler tek tek sürülür
+    if (k === 'shotgun' && BUF.shell_in) { for (let i = 0; i < 4; i++) play('shell_in', { gain: 0.8, at: 0.25 + i * (dur - 0.7) / 4, rate: 0.95 + Math.random() * 0.1 }); return; }
+    BUF.reload_mag ? play('reload_mag', { gain: 0.9, rate: clamp(1.54 / Math.max(0.8, dur - 0.3), 0.8, 1.3) }) : play('reload', { gain: 0.9 });
+  },
   swap() { play('reload', { gain: 0.6, rate: 1.4 }); },
   down() { play('down', { gain: 0.8 }); },
   incoming(k = 'ak') { sfx.shot(k, 0.3); },
@@ -155,8 +161,8 @@ const gunPivot = new THREE.Group(); camera.add(gunPivot);
 const ADS = { x: -0.055, y: 0.0225, z: 0, rx: -0.087, ry: -0.087, fov: 9 };   // seçili silahın nişan konumu (showRig doldurur)
 /* her silahın kendi modeli: ölçek, duruş, animasyon adları, namlu ucu, nişan konumu */
 const GUNS = {
-  ak:      { file: 'ak47.glb',    s: 0.05, p: [0.04, -0.02, 0], r: [5, 185, 0], clips: { idle: 'idle', fire: 'fire', reload: 'reload_empty' }, flash: [-0.3, -0.5, 8.6], fk: 1, body: null,
-             ads: { x: -0.055, y: 0.0225, z: 0, rx: -0.087, ry: -0.087, fov: 9 } },
+  ak:      { file: 'ak74.glb',    s: 0.5, p: [0.04, -0.225, -0.02], r: [0, 180, 0], clips: { idle: 'AK_Idle', fire: 'AK_Shot', reload: 'AK_Reload', draw: 'AK_Draw' }, flash: [-0.09, 0.27, 1.2], fk: 0.1, body: ['ak74m'],
+             ads: { x: -0.085, y: 0.036, z: -0.14, rx: 0, ry: 0, fov: 9 } },
   pistol:  { file: 'pistol.glb',  s: 1, p: [0.03, -0.17, -0.04], r: [0, 180, 0], clips: { idle: 'FN_Walk', idleRate: 0.2, fire: 'FN_Shot', reload: 'FN_Reload' }, flash: [-0.065, 0.105, 0.47], fk: 0.04, body: ['material'], fit: true,
              ads: { x: -0.095, y: 0.024, z: -0.02, rx: 0, ry: 0, fov: 5 } },
   shotgun: { file: 'shotgun.glb', s: 1, p: [0.05, -0.23, -0.04], r: [0, 180, 0], clips: { idle: 'SG_FPS_Idle', fire: 'SG_FPS_Shot', reload: 'SG_FPS_Reload' }, flash: [-0.055, 0.165, 0.98], fk: 0.06, body: ['remington'], fit: true,
@@ -204,9 +210,9 @@ function loadRig(k) {
     });
     gunPivot.add(root);
     const mx = new THREE.AnimationMixer(root), a = {}, find = n => n && g.animations.find(x => x.name === n || x.name.endsWith('|' + n));
-    for (const n of ['idle', 'fire', 'reload']) { const clip = find(c.clips[n]); if (clip) a[n] = mx.clipAction(clip); }
+    for (const n of ['idle', 'fire', 'reload', 'draw']) { const clip = find(c.clips[n]); if (clip) a[n] = mx.clipAction(clip); }
     if (a.idle) { a.idle.timeScale = c.clips.idleRate || 1; a.idle.play(); }
-    for (const n of ['fire', 'reload']) if (a[n]) a[n].setLoop(THREE.LoopOnce, 1);
+    for (const n of ['fire', 'reload', 'draw']) if (a[n]) a[n].setLoop(THREE.LoopOnce, 1);
     const fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTexture(), blending: THREE.AdditiveBlending, depthTest: false, transparent: true }));
     fl.position.set(...c.flash); fl.scale.setScalar(2 * c.fk); fl.visible = false; fl.renderOrder = 5; root.add(fl);
     rigs[k] = { root, mixer: mx, act: a, flash: fl, cfg: c }; applySkin(P.skin); res();
@@ -217,6 +223,7 @@ function showRig(k) {                                    // elde görünen silah
   for (const q in rigs) rigs[q].root.visible = rigs[q] === r;
   gun = r.root; mixer = r.mixer; act = r.act; flash = r.flash; rigKey = rigs[k] ? k : 'ak'; Object.assign(ADS, r.cfg.ads);
   for (const n of ['fire', 'reload']) act[n]?.stop();
+  act.draw?.reset().play();
 }
 const gunReady = loadRig('ak').then(() => showRig('ak'));
 for (const k of ['pistol', 'shotgun', 'sniper']) loadRig(k).catch(e => console.warn('silah modeli yüklenemedi', k, e));
@@ -357,7 +364,7 @@ function startWave() {
 }
 function droneScreen(d) { const p = scr(d.g), r = 0.42 / (p.d * 2 * Math.tan(rad(camera.fov / 2))) * innerHeight; return { x: p.x, y: p.y, r, front: p.front, side: p.side }; }
 function droneDamage(d, dmg, pt) {
-  d.hp -= dmg; d.hitAt = performance.now(); dmgNumber(pt, dmg, 'torso'); sparks(pt, false);
+  d.hp -= dmg; S.dmgOut += dmg; S.best = Math.max(S.best, dmg); d.hitAt = performance.now(); dmgNumber(pt, dmg, 'torso'); sparks(pt, false);
   if (d.hp > 0) return;
   blastAt(d.g.position, 0.45); world.remove(d.g); drones.splice(drones.indexOf(d), 1); S.score += 100; S.kills++; S.waveLeft--;
   addXp(XP.botKill, 'DRONE'); sparks(pt, true); sfx.down(); flashScreen(0.08);
@@ -451,8 +458,8 @@ function explode(kind) {
   const c = scr(nadeMesh), now = performance.now(), R = clamp(2.4 / (Math.max(0.5, c.d) * 2 * Math.tan(rad(camera.fov / 2))) * innerHeight, shortSide() * 0.2, shortSide() * 0.55);
   blastAt(_np.copy(nadeMesh.position).setY(nadeMesh.position.y + 0.25).clone(), kind === 'flash' ? 0.55 : 0.8, kind);
   S.kick = 2.6; buzz(3);
-  if (kind === 'flash') { tone(3200, 0.5, { gain: 0.12, to: 2600 }); noise(0.2, { gain: 0.5, lp: 6000 }); noise(0.35, { gain: 0.7, lp: 900 }); flashScreen(0.65); }
-  else { noise(0.5, { gain: 1, lp: 420 }); noise(0.12, { gain: 0.8, lp: 5000 }); noise(1.6, { gain: 0.6, lp: 160 }); tone(90, 0.5, { gain: 0.7, to: 30 }); tone(48, 0.9, { gain: 0.5, to: 24 }); sparks(c, true); flashScreen(0.18); }
+  if (kind === 'flash') { tone(3200, 0.9, { gain: 0.12, to: 2600 }); if (BUF.flashbang) play('flashbang', { gain: 1 }); else { noise(0.2, { gain: 0.5, lp: 6000 }); noise(0.35, { gain: 0.7, lp: 900 }); } flashScreen(0.65); }
+  else { if (BUF.explosion) play('explosion', { gain: 1, rate: 0.96 + Math.random() * 0.08 }); else { noise(0.5, { gain: 1, lp: 420 }); noise(0.12, { gain: 0.8, lp: 5000 }); noise(1.6, { gain: 0.6, lp: 160 }); tone(90, 0.5, { gain: 0.7, to: 30 }); } tone(48, 0.9, { gain: 0.5, to: 24 }); sparks(c, true); flashScreen(0.18); }
   if (S.mode === 'range') {
     for (const d of [...drones]) { const p = droneScreen(d); if (!c.front || !p.front || dist(c, p) > R + p.r) continue; if (kind === 'flash') { d.charge = 0; d.eye.material.opacity = 0; d.nextFire = now + 4500; } else droneDamage(d, 150, p); }
     return;
@@ -470,7 +477,7 @@ function nadeUpdate(dt) {                               // gerçek atış: yay �
       n.p.y = FLOOR + NADE_R;
       if (n.v.y < -0.7) {                                // sekme: hızın bir kısmı gider
         const hard = Math.min(1, -n.v.y / 5); n.v.y *= -0.42; n.v.x *= 0.52; n.v.z *= 0.52; n.spin *= 0.55; n.hits++;
-        tone(n.kind === 'flash' ? 1900 : 1300, 0.05, { type: 'triangle', gain: 0.12 * hard + 0.03 }); noise(0.06, { gain: 0.35 * hard + 0.05, lp: 2600 }); if (n.hits === 1) buzz(1);
+        if (BUF.nade_bounce) play('nade_bounce', { gain: 0.25 + 0.75 * hard, rate: n.kind === 'flash' ? 1.35 : 1 }); else { tone(n.kind === 'flash' ? 1900 : 1300, 0.05, { type: 'triangle', gain: 0.12 * hard + 0.03 }); noise(0.06, { gain: 0.35 * hard + 0.05, lp: 2600 }); } if (n.hits === 1) buzz(1);
       } else { n.v.y = 0; const fr = Math.max(0, 1 - h * 3.4); n.v.x *= fr; n.v.z *= fr; n.spin = Math.hypot(n.v.x, n.v.z) * 6; }   // yuvarlanma
     }
   }
@@ -630,7 +637,7 @@ function onNet(m) {
     case 'countdown': $('lobbyMsg').textContent = 'Maç başlıyor…'; sfx.count(); setTimeout(sfx.count, 1000); setTimeout(sfx.count, 2000); break;
     case 'start': startNetMatch(m); break;
     case 'state': S.left = m.left; if (S.phase !== m.phase) { S.phase = m.phase; if (m.phase === 'seek') { banner(S.role === 'seeker' ? 'AV BAŞLADI' : 'AVCI GELİYOR'); sfx.go(); } } syncPlayers(m.players); ui(); break;
-    case 'shot': if (m.w === 'grenade') { noise(0.4, { gain: 0.5, lp: 380 }); tone(80, 0.4, { gain: 0.4, to: 30 }); } else sfx.incoming(m.w); break;
+    case 'shot': if (m.w === 'grenade') { if (BUF.explosion) play('explosion', { gain: 0.6, lp: 1400 }); else { noise(0.4, { gain: 0.5, lp: 380 }); tone(80, 0.4, { gain: 0.4, to: 30 }); } } else sfx.incoming(m.w); break;
     case 'flash': blinded(); break;
     case 'hit':
       if (m.to === S.me) { const d = S.hp - m.hp; S.hp = m.hp; hurtFx(d || m.dmg, m.zone === 'penalty'); }
@@ -638,10 +645,10 @@ function onNet(m) {
       ui(); break;
     case 'kill':
       syncPlayers(m.players);
-      if (m.victim === S.me) { S.firing = false; S.streak = 0; feed(S.foe.toUpperCase(), 'SEN', '', true); if (S.mode === 'timed') { banner('ELENDİN · 3 SN', 2600); } }
+      if (m.victim === S.me) { $('stage').classList.add('dying'); S.firing = false; S.streak = 0; feed(S.foe.toUpperCase(), 'SEN', '', true); if (S.mode === 'timed') { banner('ELENDİN · 3 SN', 2600); } }
       else { S.streak++; addXp(XP.kill, 'ELEME'); feed('SEN', S.foe.toUpperCase(), W().name); S.enemyDownUntil = performance.now() + 3000; sfx.down(); hitMarker(true, true); bodyFlash(true); banner(streakText()); for (const k of WKEYS) S.inv[k].mags++; toast('+1 ŞARJÖR', 2000); }
       ui(); break;
-    case 'respawn': if (m.id === S.me) { S.hp = m.hp; S.dead = false; resetInv(); buildAmmoBar(); banner('GERİ DÖNDÜN', 1000); } else { S.ehp = m.hp; S.eAlive = true; S.enemyDownUntil = 0; } ui(); break;
+    case 'respawn': if (m.id === S.me) { $('stage').classList.remove('dying'); S.hp = m.hp; S.dead = false; resetInv(); buildAmmoBar(); banner('GERİ DÖNDÜN', 1000); } else { S.ehp = m.hp; S.eAlive = true; S.enemyDownUntil = 0; } ui(); break;
     case 'crate': spawnCrate(m); break;
     case 'crateGone': if (S.crate && S.crate.id === m.id) removeCrate(); if (m.by === S.me) S.hp = m.hp; else if (m.kind === 'hp') S.ehp = m.hp; grantCrate(m.kind, m.by === S.me); ui(); break;
     case 'end': endNetMatch(m); break;
@@ -676,7 +683,7 @@ function fire(now) {
   if (flash && !(w.scope && S.ads > 0.6)) { flash.visible = true; flash.material.rotation = Math.random() * 6.28; flash.scale.setScalar((1.7 + Math.random() * 1.1) * Math.min(1.5, 0.8 + w.kick * 0.2) * rigs[rigKey].cfg.fk); muzzleLight.intensity = 6; setTimeout(() => { flash.visible = false; muzzleLight.intensity = 0; }, 45); }
   buzz(w.kick);
   if (hits.length) {
-    S.hits++; const head = hits.includes('head'); addXp(head ? XP.head : XP.hit, head ? 'KAFA VURUŞU' : ''); hitMarker(head); bodyFlash(false); head ? sfx.head() : sfx.hit(); if (head) flashScreen(0.12);
+    S.hits++; const head = hits.includes('head'), total = hits.reduce((q, z) => q + w.dmg[z], 0); S.dmgOut += total; S.best = Math.max(S.best, total); if (head) S.heads++; addXp(head ? XP.head : XP.hit, head ? 'KAFA VURUŞU' : ''); hitMarker(head); bodyFlash(false); head ? sfx.head() : sfx.hit(); if (head) flashScreen(0.12);
     if (!S.net) { S.ehp -= hits.reduce((s, z) => s + w.dmg[z], 0); if (S.ehp <= 0) botDown(now); }
   }
   if (S.net) net.send({ t: 'shot', w: S.w, hits });
@@ -688,10 +695,10 @@ let reloadT = [];
 function reload() {
   const a = A(), w = W();
   if (S.reloading || !alive() || a.ammo === w.mag || a.mags <= 0 || S.swap > 0.05) return;
-  S.reloading = true; S.firing = false; sfx.reload();
+  S.reloading = true; S.firing = false; sfx.reload(S.w, w.reload);
   const dur = w.reload, key = S.w, ac = act.reload; S.relStart = performance.now(); S.relDur = dur * 1000;
   if (ac) { ac.timeScale = ac.getClip().duration / dur; ac.reset().play(); }
-  reloadT = [setTimeout(() => sfx.rack(), dur * 1000 - 260), setTimeout(() => { S.reloading = false; const b = S.inv[key]; b.mags--; b.ammo = WEAPONS[key].mag; ui(); }, dur * 1000)];
+  reloadT = [setTimeout(() => sfx.rack(0, key), dur * 1000 - 300), setTimeout(() => { S.reloading = false; const b = S.inv[key]; b.mags--; b.ammo = WEAPONS[key].mag; ui(); }, dur * 1000)];
   ui();
 }
 function swapWeapon() {
@@ -704,7 +711,8 @@ function hurtFx(d, penalty) {
   const v = $('vig'); v.classList.remove('pulse'); v.style.transition = 'none'; v.style.opacity = Math.min(1, 0.55 + d / 120); void v.offsetWidth; v.style.transition = 'opacity .7s'; v.style.opacity = 0;
   const h = $('hurt'); h.style.transition = 'none'; h.style.opacity = Math.min(1, 0.7 + d / 90); void h.offsetWidth; h.style.transition = 'opacity ' + (0.75 + Math.min(0.6, d / 80)) + 's ease-in'; h.style.opacity = 0;
   const st = $('stage'); st.classList.remove('shk'); void st.offsetWidth; st.classList.add('shk'); S.kick = Math.min(2.6, S.kick + 1.6);
-  noise(0.05, { gain: 0.7, lp: 3200 }); tone(520, 0.09, { type: 'sawtooth', gain: 0.1, to: 180 });   // merminin çarpması
+  if (BUF.body_hit) play('body_hit', { gain: 1 }); noise(0.05, { gain: 0.6, lp: 3200 });   // merminin çarpması
+  S.dmgIn += Math.max(0, d || 0);
   buzz(3);
   if (penalty) toast('KAÇIŞ CEZASI · KAMERAYI AÇIK TUT', 1500);
 }
@@ -723,7 +731,8 @@ function botTick(now) {
 }
 function resetState() {
   clearTimeout(reloadT[0]); clearTimeout(reloadT[1]);
-  Object.assign(S, { xp: 0, streak: 0, paused: false, dead: false, kills: 0, eKills: 0, shots: 0, hits: 0, time: 0, reloading: false, firing: false, aiming: false, bloom: 0, enemyDownUntil: 0, eAlive: true, phase: 'fight', role: null, w: 'ak', swap: 0, away: false, darkSince: 0 });
+  $('stage').classList.remove('dying');
+  Object.assign(S, { dmgOut: 0, dmgIn: 0, heads: 0, best: 0, bestStreak: 0, xp: 0, streak: 0, paused: false, dead: false, kills: 0, eKills: 0, shots: 0, hits: 0, time: 0, reloading: false, firing: false, aiming: false, bloom: 0, enemyDownUntil: 0, eAlive: true, phase: 'fight', role: null, w: 'ak', swap: 0, away: false, darkSince: 0 });
   resetInv(); buildAmmoBar(); removeCrate(); clearDrones(); S.score = 0; S.wave = 0; S.nades = 2; S.flashes = 2; nade = null; nadeMesh.visible = false; nadeShadow.visible = false; clearBlasts(); $('threat').className = 'sh'; $('vig').style.opacity = 0; $('hurt').style.opacity = 0; $('dark').classList.remove('on');
 }
 function startSolo() {
@@ -750,7 +759,10 @@ function endNetMatch(m) {
   won ? sfx.good() : sfx.down();
 }
 function finish(title, msg, won = false, counted = true) {
-  S.dead = true; S.firing = false; S.aiming = false; $('deadT').textContent = title; $('deadMsg').textContent = msg;
+  const died = S.hp <= 0 && !won; S.dead = true; S.firing = false; S.aiming = false; $('deadT').textContent = title; $('deadMsg').textContent = msg;
+  const acc = S.shots ? Math.round(S.hits / S.shots * 100) : 0;
+  $('sum').innerHTML = [['ELEME', S.kills], ['İSABET', '%' + acc], ['KAFA VURUŞU', S.heads], ['VERİLEN HASAR', Math.round(S.dmgOut)], ['ALINAN HASAR', Math.round(S.dmgIn)], ['EN İYİ ATIŞ', Math.round(S.best)], ['EN UZUN SERİ', S.bestStreak]]
+    .map(([k, v]) => `<div><b>${v}</b><small>${k}</small></div>`).join('');
   if (counted) {
     if (S.net) addXp(XP.match + (won ? XP.win : 0));
     const before = levelOf(P.xp); P.xp += S.xp; P.matches++; if (won) P.wins++; P.kills += S.kills; P.shots += S.shots; P.hits += S.hits; saveP();
@@ -759,7 +771,9 @@ function finish(title, msg, won = false, counted = true) {
     if (after > before) setTimeout(sfx.good, 500);
   } else $('xpLine').textContent = '';
   S.xp = 0;
-  $('againBtn').textContent = S.net ? 'RÖVANŞ' : 'TEKRAR OYNA'; $('againBtn').disabled = false; $('dead').hidden = false; $('pause').hidden = true; ui();
+  $('againBtn').textContent = S.net ? 'RÖVANŞ' : 'TEKRAR OYNA'; $('againBtn').disabled = false; $('pause').hidden = true; ui();
+  if (died) { $('stage').classList.add('dying'); setTimeout(() => { if (S.dead && S.running) $('dead').hidden = false; }, 1500); }   // ölüm kamerası: görüntü solar, yana devrilir
+  else $('dead').hidden = false;
 }
 function enterGame() {
   for (const id of ['start', 'lobby', 'dead', 'pause']) $(id).hidden = true;
@@ -768,7 +782,7 @@ function enterGame() {
 function toMenu() {
   S.running = false; S.net = false; net.send({ t: 'leave' }); net.room = null;
   for (const id of ['lobby', 'dead', 'pause', 'hud']) $(id).hidden = true;
-  $('start').hidden = false; $('stage').classList.remove('low'); setMenuBusy(false); $('startMsg').textContent = ''; renderProfile();
+  $('start').hidden = false; $('stage').classList.remove('low', 'dying'); setMenuBusy(false); $('startMsg').textContent = ''; renderProfile();
 }
 
 /* ================= ortam ışığı + kamera kapatma tespiti ================= */
@@ -831,7 +845,7 @@ function frame() {
   world.quaternion.copy(devQ).invert();
   // telefonu yana yatırınca silah da o yöne yatıp kayar (köşeden bakma hissi)
   const tilt = gyro ? -Math.asin(clamp(_lr.set(1, 0, 0).applyQuaternion(devQ).y, -1, 1)) : 0, dead = Math.abs(tilt) < 0.07 ? 0 : tilt - Math.sign(tilt) * 0.07;
-  S.lean += (clamp(dead, -0.6, 0.6) * LEAN_DIR - S.lean) * Math.min(1, dt * 8);
+  S.lean += ((P.lean === false ? 0 : clamp(dead, -0.6, 0.6) * LEAN_DIR) - S.lean) * Math.min(1, dt * 8); S.bestStreak = Math.max(S.bestStreak, S.streak);
 
   const asp = camera.aspect, baseFov = asp >= 1 ? 50 : THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(rad(25)) * Math.min(1.9, 1.15 / asp)));
   camera.fov = baseFov - ADS.fov * S.ads; camera.updateProjectionMatrix();
@@ -981,6 +995,20 @@ function renderArmory() {
   }
 }
 $('armoryBtn').addEventListener('click', () => { renderArmory(); $('start').hidden = true; $('armory').hidden = false; });
+/* ayarlar: ses, titreşim, yatma, sol el */
+let setFrom = 'start';
+function applySettings() {
+  if (OUT) OUT.gain.value = P.vol ?? 1; document.body.classList.toggle('lefty', !!P.lefty);
+  $('volInp').value = Math.round((P.vol ?? 1) * 100); $('volVal').textContent = '%' + $('volInp').value;
+  for (const [id, on] of [['vibSeg', P.vib !== false], ['leanSeg', P.lean !== false], ['handSeg', !P.lefty]]) [...$(id).children].forEach((b, i) => b.classList.toggle('on', (i === 0) === on));
+}
+function openSettings(from) { setFrom = from; $(from).hidden = true; $('settings').hidden = false; applySettings(); }
+$('setBtn').addEventListener('click', () => openSettings('start')); $('setBtn2').addEventListener('click', () => openSettings('pause'));
+$('setBack').addEventListener('click', () => { $('settings').hidden = true; $(setFrom).hidden = false; });
+$('volInp').addEventListener('input', e => { P.vol = e.target.value / 100; saveP(); applySettings(); });
+$('volInp').addEventListener('change', () => { initAudio().then(() => sfx.shot('pistol')); });
+for (const [id, key, first] of [['vibSeg', 'vib', true], ['leanSeg', 'lean', true], ['handSeg', 'lefty', false]]) [...$(id).children].forEach((b, i) => b.addEventListener('click', () => { P[key] = i === 0 ? first : !first; saveP(); applySettings(); if (key === 'vib') buzz(2); }));
+applySettings();
 $('armoryBack').addEventListener('click', () => { $('armory').hidden = true; $('start').hidden = false; });
 /* ilk açılışta güvenlik uyarısı */
 try { if (!localStorage.getItem('ard_safe')) $('safety').hidden = false; } catch (_) { $('safety').hidden = false; }

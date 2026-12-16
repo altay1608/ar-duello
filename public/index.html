@@ -96,6 +96,22 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;overscroll-behavi
 .bfl.k{background:radial-gradient(ellipse at center,rgba(255,255,255,.95) 0,rgba(255,60,60,.8) 50%,rgba(255,0,0,0) 100%);animation-duration:.6s}
 @keyframes bfl{0%{opacity:1}100%{opacity:0}}
 @media (prefers-reduced-motion:reduce){#stage.shk{animation:none}}
+/* ölüm kamerası */
+#cam,#gl{transition:filter .25s,transform .25s}
+#stage.dying #cam,#stage.dying #gl{filter:grayscale(1) contrast(1.15) brightness(.6);transform:rotate(-9deg) scale(1.2) translateY(5%);transition:filter 1.2s ease-out,transform 1.3s cubic-bezier(.3,.1,.2,1)}
+/* maç sonu özeti */
+#sum{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:560px}
+#sum div{min-width:92px;padding:9px 10px;border:1px solid rgba(255,255,255,.22);border-radius:10px;background:rgba(255,255,255,.06)}
+#sum b{display:block;font-size:20px;font-variant-numeric:tabular-nums}#sum small{font-size:9px;letter-spacing:.12em;opacity:.75}
+/* ayarlar */
+.setr{display:flex;align-items:center;justify-content:space-between;gap:14px;width:min(420px,88vw);pointer-events:auto}
+.setr span{font-size:12px;font-weight:700;letter-spacing:.14em}.setr input[type=range]{flex:1;accent-color:#fff}.setr b{min-width:44px;text-align:right;font-variant-numeric:tabular-nums}
+/* sol el: ateş tarafı ile nişan tarafı yer değiştirir */
+body.lefty #aimBtn{left:auto;right:max(34px,calc(env(safe-area-inset-right) + 20px))}
+body.lefty #nadeBtn,body.lefty #flashBtn{left:auto;right:max(40px,calc(env(safe-area-inset-right) + 26px))}
+body.lefty #fireBtn{right:auto;left:max(34px,calc(env(safe-area-inset-left) + 20px))}
+body.lefty #relBtn{right:auto;left:max(128px,calc(env(safe-area-inset-left) + 114px))}
+body.lefty #swapBtn{right:auto;left:max(34px,calc(env(safe-area-inset-left) + 20px))}
 #flash{inset:0;background:#fff;opacity:0}
 /* ekranlar */
 .scr{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;padding:24px;
@@ -187,7 +203,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;overscroll-behavi
   <div id="score" class="sh">ELEME 0</div>
   <div id="hp"><span id="hpNum" class="sh">500</span><div id="hpFill"></div></div>
   <div id="ammo"><span id="ammoNum" class="sh">30</span><span id="ammoRes" class="sh">×3</span><div id="ammoBar"></div></div>
-  <div id="wname" class="sh">AK-47</div>
+  <div id="wname" class="sh">AK-74M</div>
   <div id="ehp"><span id="ehpName" class="sh"></span><div><i></i></div></div>
   <div id="arrow" class="sh"></div>
   <div id="crateLbl" class="sh"></div>
@@ -215,7 +231,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;overscroll-behavi
   <small style="letter-spacing:.3em;margin-top:-8px">AR LASER TAG</small>
   <p>Telefonu yatay tut, kamerayı rakibine çevir ve ateş et. Kafa en çok, kol ve bacak en az hasarı verir.</p>
   <div id="prof"><b id="profRank">SEVİYE 1 · ACEMİ</b><div class="xpb"><i id="profBar"></i></div><small id="profStat"></small></div>
-  <div class="row"><input id="nameInp" class="inp" maxlength="14" placeholder="Adın" autocomplete="off"><button id="armoryBtn" class="go sec sm">SİLAHLIK</button></div>
+  <div class="row"><input id="nameInp" class="inp" maxlength="14" placeholder="Adın" autocomplete="off"><button id="armoryBtn" class="go sec sm">SİLAHLIK</button><button id="setBtn" class="go sec sm">AYARLAR</button></div>
   <div class="row">
     <button id="soloBtn" class="go" disabled>YÜKLENİYOR…</button>
     <button id="rangeBtn" class="go sec sm" disabled>DRONE SAVAŞI</button>
@@ -228,8 +244,16 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;overscroll-behavi
     <input id="codeInp" class="inp code" inputmode="numeric" maxlength="4" placeholder="KOD" autocomplete="off">
     <button id="joinBtn" class="go sec sm" disabled>KATIL</button>
   </div>
-  <small style="font-size:10px;opacity:.7">Modeller (CC BY 4.0): AK-47 kursat_sokmen · Tabanca, pompalı, keskin nişancı Cransh · Drone joopjp67 · M67 Tiago Lopes · M84 LeroyCake</small>
+  <small style="font-size:10px;opacity:.7">Modeller (CC BY 4.0): AK-74M, tabanca, pompalı, keskin nişancı Cransh · Drone joopjp67 · M67 Tiago Lopes · M84 LeroyCake</small>
   <small id="startMsg">Kamera izni istenecek. Görüntü telefondan dışarı çıkmaz, her şey cihazda işlenir.</small>
+</div>
+<div id="settings" class="scr" hidden>
+  <h2>AYARLAR</h2>
+  <div class="setr"><span>SES</span><input id="volInp" type="range" min="0" max="100" step="5" value="100"><b id="volVal">%100</b></div>
+  <div class="setr"><span>TİTREŞİM</span><div class="seg" id="vibSeg"><button>AÇIK</button><button>KAPALI</button></div></div>
+  <div class="setr"><span>YANA YATMA</span><div class="seg" id="leanSeg"><button>AÇIK</button><button>KAPALI</button></div></div>
+  <div class="setr"><span>ATEŞ TUŞU</span><div class="seg" id="handSeg"><button>SAĞDA</button><button>SOLDA</button></div></div>
+  <button id="setBack" class="go sm">TAMAM</button>
 </div>
 <div id="armory" class="scr" hidden>
   <h2>SİLAHLIK</h2><small>Kaplamalar seviye atladıkça açılır. Seçtiğin kaplama arkadaki silahta görünür.</small>
@@ -248,8 +272,8 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;overscroll-behavi
   <div class="row"><button id="readyBtn" class="go">HAZIRIM</button><button id="leaveBtn" class="go sec sm">ÇIK</button></div>
   <small id="lobbyMsg">Arkadaşın aynı adresi açıp bu kodu girsin.</small>
 </div>
-<div id="pause" class="scr" hidden><h2 id="pauseT">DURAKLATILDI</h2><div class="row"><button id="resumeBtn" class="go">DEVAM</button><button id="quitBtn" class="go sec sm">MENÜYE DÖN</button></div></div>
-<div id="dead" class="scr" hidden><h2 id="deadT">VURULDUN</h2><p id="deadMsg"></p><p id="xpLine" style="color:#ffd84a;font-weight:700;letter-spacing:.06em"></p><div class="row"><button id="againBtn" class="go">TEKRAR OYNA</button><button id="menuBtn" class="go sec sm">MENÜ</button></div></div>
+<div id="pause" class="scr" hidden><h2 id="pauseT">DURAKLATILDI</h2><div class="row"><button id="resumeBtn" class="go">DEVAM</button><button id="setBtn2" class="go sec sm">AYARLAR</button><button id="quitBtn" class="go sec sm">MENÜYE DÖN</button></div></div>
+<div id="dead" class="scr" hidden><h2 id="deadT">VURULDUN</h2><p id="deadMsg"></p><div id="sum"></div><p id="xpLine" style="color:#ffd84a;font-weight:700;letter-spacing:.06em"></p><div class="row"><button id="againBtn" class="go">TEKRAR OYNA</button><button id="menuBtn" class="go sec sm">MENÜ</button></div></div>
 
 <script src="vendor/pose/pose.js"></script>
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js"}}</script>

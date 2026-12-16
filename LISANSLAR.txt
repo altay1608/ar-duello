@@ -1,9 +1,7 @@
 AR Düello - kullanılan hazır içerikler
 
-3B silah + kollar (public/assets/ak47.glb)
-  "Ak47" - kursat_sokmen (Sketchfab, https://skfb.ly/6UEL9) - CC BY 4.0
-  Ticari kullanım serbest; yapımcı adı uygulama içinde görünür olmalı (menüde yazıyor). Dokular küçültüldü.
-  Alındığı yer: github.com/mohsenheydari/three-fps
+AK-74M - kollarıyla birlikte, animasyonlu (public/assets/ak74.glb)
+  "FPS AK-74m animations" - Cransh (https://sketchfab.com/3d-models/fps-ak-74m-animations-94be8385c402474cacd39bc096c6ca14) - CC BY 4.0. Dokular küçültüldü.
 
 Tabanca, pompalı, keskin nişancı - kollarıyla birlikte, animasyonlu (public/assets/pistol.glb, shotgun.glb, sniper.glb)
   "FPS animations FN 502 Tactical" - Cransh (https://sketchfab.com/3d-models/fps-animations-fn-502-tactical-dad2ee1250054a63adaa81918887c0fe) - CC BY 4.0
@@ -31,7 +29,14 @@ Patlama dumanı ve alevi (public/assets/fx_*.webp)
 Ateş sesleri (public/assets/shot_ak.mp3, shot_pistol.mp3, shot_shotgun.mp3, shot_sniper.mp3)
   "The Free Firearm Sound Library" - Ben Jaszczak, Brian Nelson, Kevin Heras, Matthew Nanney - CC0
   (opengameart.org/content/the-free-firearm-sound-library). Gerçek atış kayıtları: AK-47, Walther PPQ 9 mm, Mossberg 12 kalibre, Tikka T3 .30-06.
+  Patlama ve flaş bombası sesi de (explosion.mp3, flashbang.mp3) aynı kayıtlardan, yavaşlatılıp üst üste bindirilerek yapıldı.
   Her kayıttan tek atış kesildi, ses düzeyi eşitlendi. Dosya yüklenemezse oyun kodla ürettiği sese döner.
 
 Kütüphaneler
   three.js (MIT), MediaPipe Pose (Apache 2.0)
+
+Şarjör sesi (public/assets/reload_mag.mp3)
+  "Gun reload sounds" - SpringySpringo - CC0 (opengameart.org/content/gun-reload-sounds)
+
+Pompa, sürgü, fişek, bombanın yere çarpması, vurulma sesi (rack / bolt / shell_in / nade_bounce / body_hit)
+  Kenney "Impact Sounds" - CC0 (kenney.nl); kayıtlar kesilip birleştirildi.
