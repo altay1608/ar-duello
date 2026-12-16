@@ -7,9 +7,9 @@
   "mags": 3,
   "pellets": 1,
   "dmg": {
-   "head": 96,
-   "torso": 36,
-   "limb": 12
+   "head": 150,
+   "torso": 48,
+   "limb": 20
   },
   "hip": 0.03,
   "ads": 0.006,
@@ -26,9 +26,9 @@
   "mags": 4,
   "pellets": 1,
   "dmg": {
-   "head": 70,
-   "torso": 28,
-   "limb": 10
+   "head": 110,
+   "torso": 30,
+   "limb": 14
   },
   "hip": 0.018,
   "ads": 0.005,
@@ -45,9 +45,9 @@
   "mags": 4,
   "pellets": 8,
   "dmg": {
-   "head": 22,
-   "torso": 14,
-   "limb": 6
+   "head": 40,
+   "torso": 30,
+   "limb": 14
   },
   "hip": 0.075,
   "ads": 0.055,
@@ -64,9 +64,9 @@
   "mags": 3,
   "pellets": 1,
   "dmg": {
-   "head": 400,
-   "torso": 180,
-   "limb": 60
+   "head": 500,
+   "torso": 280,
+   "limb": 110
   },
   "hip": 0.085,
   "ads": 0.0008,
@@ -85,9 +85,9 @@
   "mags": 0,
   "pellets": 1,
   "dmg": {
-   "head": 120,
-   "torso": 120,
-   "limb": 120
+   "head": 250,
+   "torso": 250,
+   "limb": 250
   }
  }
 }
