@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace Duello
 {
@@ -65,7 +66,7 @@ namespace Duello
             QualitySettings.pixelLightCount = Mathf.Max(QualitySettings.pixelLightCount, 6);
             m_Ar.Cam.cullingMask &= ~(1 << MenuStage.MenuLayer);
             m_Stage = gameObject.AddComponent<MenuStage>(); m_Stage.Init();
-            m_Stage.Visible = () => !m_Running && !m_Ui.Hud.gameObject.activeSelf;
+            m_Stage.Visible = () => !m_Running && !m_Ui.Hud.gameObject.activeSelf && (m_Ui.Menu.gameObject.activeSelf || m_Ui.Shop.gameObject.activeSelf);
             m_Stage.OnWeapon = n => m_Ui.MenuGun.text = "<size=22><color=#ff4a3d>S İ L A H</color></size>\n" + n;
         }
 
@@ -118,8 +119,60 @@ namespace Duello
             u.Bodycam.isOn = Duello.Settings.Bodycam;
             u.Bodycam.onValueChanged.AddListener(v => { Duello.Settings.Bodycam = v; m_Cam.SetOn(v); });
             SelectMode(0);
+            // mağaza
+            u.ShopBtn.onClick.AddListener(OpenShop);
+            u.ShopBack.onClick.AddListener(CloseShop);
+            for (int i = 0; i < 4; i++) { var k = i; u.ShopGuns[i].onClick.AddListener(() => { m_ShopGun = k; m_ShopSkin = Economy.Equipped(Economy.Guns[k].key); u.ShopMsg.text = ""; RenderShop(); }); }
+            for (int i = 0; i < u.ShopSkins.Length; i++) { var k = i; u.ShopSkins[i].onClick.AddListener(() => { m_ShopSkin = Economy.Skins[k].Id; u.ShopMsg.text = ""; RenderShop(); }); }
+            u.ShopAction.onClick.AddListener(ShopBuy);
+            Economy.Changed += () => { RenderGold(); m_Gun.ApplySkins(); };
         }
         bool m_ReadyFlag;
+
+        // ---------- mağaza ----------
+        int m_ShopGun; string m_ShopSkin = "std";
+        void RenderGold() { m_Ui.GoldTxt.text = $"ALTIN  {Economy.Gold:N0}"; m_Ui.ShopGold.text = $"ALTIN  {Economy.Gold:N0}"; }
+        void OpenShop() { m_ShopGun = 0; m_ShopSkin = Economy.Equipped(Economy.Guns[0].key); m_Ui.ShopMsg.text = ""; m_Ui.ShowOnly(m_Ui.Shop); RenderShop(); }
+        void CloseShop() { m_Stage.Force(null, null); m_Ui.ShowOnly(m_Ui.Menu); RenderProfile(); RenderGold(); }
+        void RenderShop()
+        {
+            var u = m_Ui; var gun = Economy.Guns[m_ShopGun].key; var eq = Economy.Equipped(gun); var sel = Economy.Get(m_ShopSkin);
+            for (int i = 0; i < 4; i++)
+            {
+                bool on = i == m_ShopGun;
+                u.ShopGuns[i].GetComponent<Image>().color = on ? Color.white : new Color(1, 1, 1, 0.08f);
+                u.ShopGuns[i].GetComponentInChildren<Text>().color = on ? Color.black : Color.white;
+            }
+            for (int i = 0; i < Economy.Skins.Length; i++)
+            {
+                var s = Economy.Skins[i]; var own = Economy.Owns(s.Id);
+                var state = s.Id == eq ? "<color=#7dff8a>KUŞANILDI</color>" : own ? "<color=#ffffffaa>SENİN</color>" : $"<color=#ffd440>{s.Price:N0} ALTIN</color>";
+                u.ShopSkins[i].GetComponentInChildren<Text>().text = s.Name + "\n" + state;
+                u.ShopSwatch[i].color = Swatch(s.Id);
+                u.ShopSkins[i].GetComponent<Image>().color = s.Id == m_ShopSkin ? new Color(1f, 0.83f, 0.25f, 0.35f) : new Color(1, 1, 1, 0.08f);
+            }
+            u.ShopName.text = sel.Name + "  ·  " + Economy.Guns[m_ShopGun].name;
+            u.ShopAction.GetComponentInChildren<Text>().text = sel.Id == eq ? "KUŞANILDI" : Economy.Owns(sel.Id) ? "KUŞAN" : $"SATIN AL · {sel.Price:N0}";
+            u.ShopAction.interactable = sel.Id != eq;
+            RenderGold();
+            m_Stage.Force(gun, sel.Id);
+        }
+        static Color Swatch(string id) => id switch
+        {
+            "forest" => new Color(0.3f, 0.36f, 0.2f), "desert" => new Color(0.72f, 0.62f, 0.45f), "arctic" => new Color(0.85f, 0.88f, 0.92f),
+            "carbon" => new Color(0.12f, 0.12f, 0.14f), "crimson" => new Color(0.75f, 0.08f, 0.06f), "gold" => new Color(1f, 0.78f, 0.3f), _ => new Color(0.3f, 0.31f, 0.33f),
+        };
+        void ShopBuy()
+        {
+            var gun = Economy.Guns[m_ShopGun].key; var s = Economy.Get(m_ShopSkin);
+            if (!Economy.Owns(s.Id))
+            {
+                if (!Economy.Buy(s.Id)) { m_Ui.ShopMsg.text = $"{s.Price - Economy.Gold:N0} altın daha lazım. Maç oyna, altın kazan."; return; }
+                Sfx.Play("shell_in", 1f);
+            }
+            else Sfx.Play("weapon_change", 1f);
+            Economy.Equip(gun, s.Id); m_Ui.ShopMsg.text = ""; RenderShop();
+        }
 
         void SelectMode(int k)
         {
@@ -203,7 +256,9 @@ namespace Duello
             m_Drones.Clear(); RemoveCrate();
             m_Ui.Hud.gameObject.SetActive(false); m_Ui.ShowOnly(m_Ui.Menu); m_Ui.MenuMsg.text = "";
             m_Pose.Running = false; Time.timeScale = 1;
-            RenderProfile();
+            RenderProfile(); RenderGold();
+            var (dg, day) = Economy.ClaimDaily();
+            if (dg > 0) { m_Ui.MenuMsg.color = Ui.Accent; m_Ui.MenuMsg.text = $"GÜNLÜK ÖDÜL · {day}. GÜN · +{dg} ALTIN"; Sfx.Play("shell_in", 1f); }
         }
 
         void Again()
@@ -416,7 +471,8 @@ namespace Duello
                 if (won) PlayerPrefs.SetInt("wins", PlayerPrefs.GetInt("wins", 0) + 1);
                 PlayerPrefs.SetInt("kills", PlayerPrefs.GetInt("kills", 0) + m_Kills); PlayerPrefs.Save();
                 var after = LevelOf(ProfileXp);
-                xpLine = $"\n\n+{m_Xp} XP · SEVİYE {after} · {RankOf(after)}" + (after > before ? " · SEVİYE ATLADIN!" : "");
+                var gold = Economy.MatchReward(m_Score, m_Kills, m_Heads, won, m_Mode == Mode.Net); Economy.AddGold(gold);
+                xpLine = $"\n\n+{m_Xp} XP · +{gold} ALTIN · SEVİYE {after} · {RankOf(after)}" + (after > before ? " · SEVİYE ATLADIN!" : "");
             }
             m_Ui.EndStats.text = $"ELEME  {m_Kills}     İSABET  %{acc}     KAFA  {m_Heads}\nVERİLEN HASAR  {Mathf.RoundToInt(m_DmgOut)}     ALINAN  {Mathf.RoundToInt(m_DmgIn)}\nEN İYİ ATIŞ  {Mathf.RoundToInt(m_Best)}     EN UZUN SERİ  {m_BestStreak}" + xpLine;
             m_Ui.Again.GetComponentInChildren<UnityEngine.UI.Text>().text = m_Mode == Mode.Net ? "RÖVANŞ" : "TEKRAR OYNA";

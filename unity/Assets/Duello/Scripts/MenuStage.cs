@@ -20,6 +20,7 @@ namespace Duello
         };
 
         public Func<bool> Visible;
+        string m_ForceGun, m_ForceSkin;
         public Action<string> OnWeapon;
 
         Camera m_Cam; Transform m_Root, m_Turn, m_Drone, m_Beam; Light m_Blink;
@@ -158,8 +159,20 @@ namespace Duello
                 inner.localRotation = rot; inner.localScale = Vector3.one * s;
                 inner.localPosition = -(rot * mean + ctr) * s;
             }
+            Economy.Apply(inst, g.key);
             h.gameObject.SetActive(false);
             m_Holders[g.key] = h; return h;
+        }
+
+        /// <summary>Mağazada: belli silahı belli kaplamayla göster (null = normal döngü).</summary>
+        public void Force(string gun, string skin)
+        {
+            m_ForceGun = gun; m_ForceSkin = skin;
+            if (gun == null) { foreach (var kv in m_Holders) Economy.Apply(kv.Value.GetChild(0).GetChild(0).gameObject, kv.Key); m_Next = m_T + 7f; return; }
+            int i = Array.FindIndex(Guns, g => g.key == gun); var h = Holder(i); if (h == null) return;
+            Economy.Apply(h.GetChild(0).GetChild(0).gameObject, gun, skin);
+            if (m_Cur != h) { if (m_Cur) m_Cur.gameObject.SetActive(false); m_Cur = h; m_Cur.gameObject.SetActive(true); m_Swap = 0; }
+            m_Idx = i + 1; OnWeapon?.Invoke(Guns[i].name);
         }
 
         void ShowNext()
@@ -180,7 +193,7 @@ namespace Duello
             if (on != m_On) { m_On = on; m_Cam.enabled = on; m_Root.gameObject.SetActive(on); if (on) m_Next = 0; }
             if (!on) return;
             float dt = Time.unscaledDeltaTime; m_T += dt;
-            if (m_T >= m_Next) { ShowNext(); m_Next = m_T + 7f; }
+            if (m_ForceGun == null && m_T >= m_Next) { ShowNext(); m_Next = m_T + 7f; }
             m_Swap = Mathf.Min(1, m_Swap + dt * 1.6f); float e = 1 - Mathf.Pow(1 - m_Swap, 3);
             if (m_Cur) { m_Cur.localScale = Vector3.one * (0.6f + 0.4f * e); m_Cur.localPosition = new Vector3(0, (1 - e) * -0.25f, 0); }
             m_Turn.Rotate(0, dt * 26f, 0, Space.Self);

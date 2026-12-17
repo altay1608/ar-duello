@@ -20,7 +20,9 @@ namespace Duello
         public static Font F;
         public static readonly Color Accent = new(1f, 0.83f, 0.25f), Red = new(1f, 0.25f, 0.2f), Dim = new(1, 1, 1, 0.55f), Panel = new(0, 0, 0, 0.55f);
 
-        public RectTransform Root, Menu, Lobby, Hud, Pause, End, Settings;
+        public RectTransform Root, Menu, Lobby, Hud, Pause, End, Settings, Shop;
+        // mağaza
+        public Text GoldTxt, ShopGold, ShopName, ShopMsg; public Button ShopBtn, ShopAction, ShopBack; public Button[] ShopGuns = new Button[4], ShopSkins; public Image[] ShopSwatch;
         // menü
         public InputField Name, Code; public Text MenuGun, MenuMsg, Profile; public Button Solo, Range, Create, Join, SetBtn; public Button[] Modes = new Button[3];
         // lobi
@@ -48,7 +50,7 @@ namespace Duello
             u.Root = cgo.GetComponent<RectTransform>();
             var safe = Rect("Safe", u.Root); Stretch(safe); safe.gameObject.AddComponent<SafeArea>();
 
-            u.BuildHud(safe); u.BuildMenu(safe); u.BuildLobby(safe); u.BuildPause(safe); u.BuildEnd(safe); u.BuildSettings(safe);
+            u.BuildHud(safe); u.BuildMenu(safe); u.BuildLobby(safe); u.BuildPause(safe); u.BuildEnd(safe); u.BuildSettings(safe); u.BuildShop(safe);
             cgo.AddComponent<Orient>();
             return u;
         }
@@ -219,6 +221,53 @@ namespace Duello
             Land(cr, C, new Vector2(RX, -385), new Vector2(820, 90));
             Land(MenuGun, new Vector2(0, 0), new Vector2(300, 130), new Vector2(520, 120));
             Land(credit, new Vector2(1, 0), new Vector2(-270, 30), new Vector2(520, 40));
+
+            // mağaza tuşu ve altın
+            ShopBtn = Btn("MAĞAZA", Menu, new Vector2(0, 1), new Vector2(150, -80), new Vector2(240, 90), false, 32);
+            ShopBtn.GetComponent<Image>().color = new Color(1f, 0.83f, 0.25f, 0.22f);
+            GoldTxt = Txt("Gold", Menu, "", 34, Accent, TextAnchor.MiddleRight); Place(GoldTxt.rectTransform, new Vector2(1, 1), new Vector2(-170, -80), new Vector2(300, 60));
+            GoldTxt.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.7f);
+            Land(ShopBtn, new Vector2(0, 1), new Vector2(150, -70), new Vector2(240, 85));
+            Land(GoldTxt, new Vector2(0, 1), new Vector2(450, -70), new Vector2(300, 60));
+            GoldTxt.alignment = TextAnchor.MiddleLeft;
+        }
+
+        void BuildShop(RectTransform root)
+        {
+            Shop = Rect("Shop", root); Stretch(Shop);
+            var bg = Img("bg", Shop, Color.white); Stretch(bg.rectTransform); bg.raycastTarget = true; bg.gameObject.AddComponent<MenuShade>();
+            var C = new Vector2(0.5f, 0.5f);
+            var t = Txt("T", Shop, "MAĞAZA", 64, Color.white); Place(t.rectTransform, C, new Vector2(-200, 130), new Vector2(500, 90));
+            ShopGold = Txt("Gold", Shop, "", 36, Accent, TextAnchor.MiddleRight); Place(ShopGold.rectTransform, C, new Vector2(270, 130), new Vector2(420, 60));
+            var sub = Txt("Sub", Shop, "Kaplamalar sadece görünüştür, hasarı değiştirmez.", 24, Dim, TextAnchor.MiddleCenter, FontStyle.Normal); Place(sub.rectTransform, C, new Vector2(0, 75), new Vector2(950, 40));
+            for (int i = 0; i < 4; i++) ShopGuns[i] = Btn(Economy.Guns[i].name, Shop, C, new Vector2(-375 + i * 250, 0), new Vector2(240, 80), false, 28);
+            int n = Economy.Skins.Length; ShopSkins = new Button[n]; ShopSwatch = new Image[n];
+            for (int i = 0; i < n; i++)
+            {
+                int row = i / 4, col = i % 4, inRow = row == 0 ? 4 : n - 4;
+                float x = (col - (inRow - 1) / 2f) * 245, y = -140 - row * 185;
+                var b = Btn("", Shop, C, new Vector2(x, y), new Vector2(230, 170), false, 22); ShopSkins[i] = b;
+                var sw = Img("Swatch", b.transform, Color.white, Round); sw.type = Image.Type.Sliced;
+                var sr = sw.rectTransform; sr.anchorMin = new Vector2(0, 0.42f); sr.anchorMax = new Vector2(1, 1); sr.offsetMin = new Vector2(12, 0); sr.offsetMax = new Vector2(-12, -12);
+                ShopSwatch[i] = sw;
+                var lab = b.GetComponentInChildren<Text>(); var lr = lab.rectTransform; lr.anchorMin = Vector2.zero; lr.anchorMax = new Vector2(1, 0.42f); lr.offsetMin = new Vector2(4, 2); lr.offsetMax = new Vector2(-4, 0);
+                lab.supportRichText = true; lab.lineSpacing = 0.9f; lab.resizeTextForBestFit = true; lab.resizeTextMinSize = 14; lab.resizeTextMaxSize = 24;
+                Land(b, C, new Vector2(450 + x * 0.82f, -60 - row * 165), new Vector2(190, 150));
+            }
+            ShopName = Txt("Name", Shop, "", 40, Color.white); Place(ShopName.rectTransform, C, new Vector2(0, -510), new Vector2(950, 60));
+            ShopAction = Btn("KUŞAN", Shop, C, new Vector2(150, -620), new Vector2(460, 120), true, 40);
+            ShopBack = Btn("GERİ", Shop, C, new Vector2(-260, -620), new Vector2(300, 120));
+            ShopMsg = Txt("Msg", Shop, "", 28, Red); Place(ShopMsg.rectTransform, C, new Vector2(0, -720), new Vector2(950, 50));
+
+            const float RX = 450;
+            Land(t, C, new Vector2(RX - 220, 430), new Vector2(400, 90));
+            Land(ShopGold, C, new Vector2(RX + 210, 430), new Vector2(380, 60));
+            Land(sub, C, new Vector2(RX, 370), new Vector2(820, 40));
+            for (int i = 0; i < 4; i++) Land(ShopGuns[i], C, new Vector2(RX - 309 + i * 206, 280), new Vector2(196, 80));
+            Land(ShopName, new Vector2(0, 0), new Vector2(330, 130), new Vector2(600, 60));
+            Land(ShopAction, C, new Vector2(RX + 120, -390), new Vector2(520, 110));
+            Land(ShopBack, C, new Vector2(RX - 290, -390), new Vector2(240, 110));
+            Land(ShopMsg, new Vector2(0, 0), new Vector2(330, 75), new Vector2(600, 44));
         }
 
         void BuildLobby(RectTransform root)
@@ -383,7 +432,7 @@ namespace Duello
 
         public void ShowOnly(RectTransform s)
         {
-            foreach (var x in new[] { Menu, Lobby, Pause, End, Settings }) x.gameObject.SetActive(x == s);
+            foreach (var x in new[] { Menu, Lobby, Pause, End, Settings, Shop }) x.gameObject.SetActive(x == s);
         }
     }
 

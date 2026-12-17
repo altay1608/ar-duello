@@ -103,6 +103,7 @@ namespace Duello
             SetLayer(r.Root);
             r.Root.SetActive(false);
             m_Rigs[w.Key] = r;
+            Economy.Apply(r.Root, w.Key);
         }
 
         static AnimationClip Find(AnimationClip[] clips, string n)
@@ -250,6 +251,8 @@ namespace Duello
             }
             tex.SetPixels32(px); tex.Apply(); return tex;
         }
+
+        public void ApplySkins() { foreach (var kv in m_Rigs) Economy.Apply(kv.Value.Root, kv.Key); }
 
         void OnDestroy() { foreach (var r in m_Rigs.Values) if (r.Graph.IsValid()) r.Graph.Destroy(); }
     }
