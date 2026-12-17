@@ -135,6 +135,7 @@ namespace Duello
             {
                 var mname = r.sharedMaterial ? r.sharedMaterial.name.ToLowerInvariant() : "";
                 bool body = false; foreach (var b in g.body) if (mname.Contains(b)) body = true;
+                if (g.key == "ak" && r.name == "Object_99") body = false;   // yedek şarjör (şarjör değiştirme animasyonu için)
                 r.enabled = body; r.shadowCastingMode = body ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off;
                 if (!body) continue;
                 Mesh m = null; Transform tr = r.transform;

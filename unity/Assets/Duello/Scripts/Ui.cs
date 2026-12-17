@@ -252,7 +252,7 @@ namespace Duello
                 ShopSwatch[i] = sw;
                 var lab = b.GetComponentInChildren<Text>(); var lr = lab.rectTransform; lr.anchorMin = Vector2.zero; lr.anchorMax = new Vector2(1, 0.42f); lr.offsetMin = new Vector2(4, 2); lr.offsetMax = new Vector2(-4, 0);
                 lab.supportRichText = true; lab.lineSpacing = 0.9f; lab.resizeTextForBestFit = true; lab.resizeTextMinSize = 14; lab.resizeTextMaxSize = 24;
-                Land(b, C, new Vector2(450 + x * 0.82f, -60 - row * 165), new Vector2(190, 150));
+                Land(b, C, new Vector2(450 + x * 0.82f, 110 - row * 165), new Vector2(190, 150));
             }
             ShopName = Txt("Name", Shop, "", 40, Color.white); Place(ShopName.rectTransform, C, new Vector2(0, -510), new Vector2(950, 60));
             ShopAction = Btn("KUŞAN", Shop, C, new Vector2(150, -620), new Vector2(460, 120), true, 40);
@@ -265,8 +265,8 @@ namespace Duello
             Land(sub, C, new Vector2(RX, 370), new Vector2(820, 40));
             for (int i = 0; i < 4; i++) Land(ShopGuns[i], C, new Vector2(RX - 309 + i * 206, 280), new Vector2(196, 80));
             Land(ShopName, new Vector2(0, 0), new Vector2(330, 130), new Vector2(600, 60));
-            Land(ShopAction, C, new Vector2(RX + 120, -390), new Vector2(520, 110));
-            Land(ShopBack, C, new Vector2(RX - 290, -390), new Vector2(240, 110));
+            Land(ShopAction, C, new Vector2(RX + 120, -250), new Vector2(520, 110));
+            Land(ShopBack, C, new Vector2(RX - 290, -250), new Vector2(240, 110));
             Land(ShopMsg, new Vector2(0, 0), new Vector2(330, 75), new Vector2(600, 44));
         }
 
