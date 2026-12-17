@@ -5,6 +5,83 @@
 #   Android: "duello_keystore" adıyla yüklenmiş keystore; Play'e otomatik yükleme için
 #            GCLOUD_SERVICE_ACCOUNT_CREDENTIALS değişkenini içeren "google_play" grubu.
 workflows:
+  # Düello 2.0 (Unity). Xcode projesi Windows'taki Unity'den çıkarılır, parçalar halinde
+  # GitHub sürüm ekine (UNITY_RELEASE_TAG) yüklenir; burada indirilip derlenir ve TestFlight'a gönderilir.
+  unity-ios:
+    name: Duello 2.0 iOS (Unity)
+    max_build_duration: 90
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: apartman_asc
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.yalduz.duello
+      vars:
+        UNITY_RELEASE_TAG: unity-ios-build
+      xcode: latest
+    scripts:
+      - name: Xcode projesini indir
+        script: |
+          set -e
+          mkdir -p $CM_BUILD_DIR/unityout && cd $CM_BUILD_DIR/unityout
+          curl -sfL "https://api.github.com/repos/altay1608/ar-duello/releases/tags/$UNITY_RELEASE_TAG" -o rel.json
+          python3 -c "import json;[print(a['name'],a['browser_download_url']) for a in sorted(json.load(open('rel.json'))['assets'],key=lambda a:a['name'])]" > assets.txt
+          cat assets.txt
+          grep '\.part' assets.txt | while read n u; do echo "indiriliyor $n"; curl -sfL --retry 3 "$u" -o "$n"; done
+          cat ios.tar.zst.part* > ios.tar.zst
+          SHA=$(grep '^sha ' assets.txt | awk '{print $2}'); curl -sfL "$SHA" -o sha.txt
+          echo "$(awk '{print $1}' sha.txt)  ios.tar.zst" | shasum -a 256 -c -
+          brew list zstd >/dev/null 2>&1 || brew install zstd
+          zstd -d -q ios.tar.zst -o ios.tar && tar xf ios.tar && rm -f ios.tar ios.tar.zst ios.tar.zst.part*
+          ls ios
+      - name: İmzalama profillerini uygula
+        script: xcode-project use-profiles --project unityout/ios/Unity-iPhone.xcodeproj
+      - name: Derleme numarası ve şifreleme beyanı
+        script: |
+          P=unityout/ios/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $((100 + PROJECT_BUILD_NUMBER))" $P
+          /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" $P || /usr/libexec/PlistBuddy -c "Set :ITSAppUsesNonExemptEncryption false" $P
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" -c "Print :CFBundleVersion" -c "Print :NSCameraUsageDescription" $P
+      - name: Derle
+        script: |
+          xcode-project build-ipa --project unityout/ios/Unity-iPhone.xcodeproj --scheme Unity-iPhone \
+            --archive-flags="-destination 'generic/platform=iOS'"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        beta_groups:
+          - Ekip
+        submit_to_app_store: false
+
+  # Düello 2.0 Android: Unity'nin çıkardığı AAB yükleme anahtarıyla imzalanır.
+  unity-android:
+    name: Duello 2.0 Android (Unity)
+    max_build_duration: 20
+    instance_type: mac_mini_m2
+    environment:
+      android_signing:
+        - apartman_keystore
+      vars:
+        UNITY_RELEASE_TAG: unity-android-build
+      java: 21
+    scripts:
+      - name: AAB indir ve imzala
+        script: |
+          set -e
+          mkdir -p out && cd out
+          U=$(curl -sfL "https://api.github.com/repos/altay1608/ar-duello/releases/tags/$UNITY_RELEASE_TAG" | python3 -c "import json,sys;print([a['browser_download_url'] for a in json.load(sys.stdin)['assets'] if a['name'].endswith('.aab')][0])")
+          curl -sfL "$U" -o in.aab
+          zip -q -d in.aab 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.EC' 'META-INF/*.DSA' 'META-INF/*.MF' || true
+          jarsigner -sigalg SHA256withRSA -digestalg SHA-256 -keystore "$CM_KEYSTORE_PATH" -storepass "$CM_KEYSTORE_PASSWORD" -keypass "$CM_KEY_PASSWORD" -signedjar Duello-2.0.aab in.aab "$CM_KEY_ALIAS"
+          jarsigner -verify Duello-2.0.aab | tail -1
+    artifacts:
+      - out/Duello-2.0.aab
+
   ios-release:
     name: Duello iOS
     max_build_duration: 60
