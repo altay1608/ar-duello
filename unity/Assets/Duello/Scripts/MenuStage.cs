@@ -13,10 +13,10 @@ namespace Duello
         static readonly Vector3 Origin = new(0, -500, 0);
         static readonly (string key, string model, string name, float len, string[] body)[] Guns =
         {
-            ("ak", "Models3D/ak74/ak74", "AK-74M", 1.22f, new[] { "ak74m" }),
-            ("shotgun", "Models3D/shotgun/shotgun", "REMINGTON 870", 1.22f, new[] { "remington" }),
-            ("sniper", "Models3D/sniper/sniper", "KESKİN NİŞANCI", 1.3f, new[] { "rifle", "other" }),
-            ("pistol", "Models3D/pistol/pistol", "FN 502", 0.62f, new[] { "material" }),
+            ("ak", "Models3D/ak74/ak74", "AK-74M", 1.5f, new[] { "ak74m" }),
+            ("shotgun", "Models3D/shotgun/shotgun", "REMINGTON 870", 1.5f, new[] { "remington" }),
+            ("sniper", "Models3D/sniper/sniper", "KESKİN NİŞANCI", 1.6f, new[] { "rifle", "other" }),
+            ("pistol", "Models3D/pistol/pistol", "FN 502", 0.78f, new[] { "material" }),
         };
 
         public Func<bool> Visible;
@@ -198,7 +198,7 @@ namespace Duello
             ct.localPosition = new Vector3(Mathf.Sin(ang) * R, 1.85f + Mathf.Sin(m_T * 0.21f) * 0.07f, Mathf.Cos(ang) * R);
             ct.LookAt(m_Root.TransformPoint(new Vector3(0, 1.08f, 0)));
             ct.Rotate(0, 0, Mathf.Sin(m_T * 1.9f) * 0.12f, Space.Self);
-            m_Cam.lensShift = land ? new Vector2(0.11f, 0) : new Vector2(0, -0.26f);
+            m_Cam.lensShift = land ? new Vector2(0.15f, 0) : new Vector2(0, -0.26f);
             m_Cam.fieldOfView = 38f;
         }
 
