@@ -120,7 +120,7 @@ export function createMenu({ renderer, env, getRig, getDrone, onWeapon }) {
     const box = new THREE.Box3(); cl.traverse(o => { if (o.isMesh && o.visible) box.expandByObject(o, true); });
     scene.remove(h);
     const size = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
-    const len = Math.max(size.x, size.y, size.z) || 1, s = (k === 'pistol' ? 0.5 : 1.0) / len;
+    const len = Math.max(size.x, size.y, size.z) || 1, s = (k === 'pistol' ? 0.62 : 1.22) / len;
     inner.scale.setScalar(s); inner.position.copy(ctr).sub(h.position).multiplyScalar(-s);
     // namlu yana baksın: en uzun eksen x olsun
     holders[k] = h; return h;
