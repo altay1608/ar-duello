@@ -59,8 +59,10 @@ namespace Duello
             CamMgr.autoFocusRequested = true;
             CamMgr.requestedLightEstimation = LightEstimation.AmbientIntensity;
             Background = camGo.AddComponent<ARCameraBackground>();
+#if !UNITY_EDITOR
             Occlusion = camGo.AddComponent<AROcclusionManager>();
             Occlusion.requestedEnvironmentDepthMode = EnvironmentDepthMode.Fastest;   // destekleyen telefonda drone duvarın arkasına girer
+#endif
 
             Origin = originGo.AddComponent<XROrigin>();
             Origin.Camera = Cam;

@@ -73,8 +73,25 @@ namespace Duello.EditorTools
                 EditorSceneManager.SaveScene(s, Scene);
             }
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(Scene, true) };
+            // oyun çalışırken kod değişirse oyunu bozmasın: derleme oyun bitince yapılsın
+            EditorPrefs.SetInt("ScriptCompilationDuringPlay", 1);
+            ReimportModels();
             AssetDatabase.SaveAssets();
             Debug.Log("[Duello] Proje ayarlandı. Oyun kodla kurulur; Main sahnesini açıp Play'e basabilirsin.");
+        }
+
+        /// <summary>glTFast kurulmadan önce içe aktarılan .glb dosyaları model olarak yeniden içe aktarılır.</summary>
+        [MenuItem("Duello/Modelleri yeniden içe aktar")]
+        public static void ReimportModels()
+        {
+            foreach (var guid in AssetDatabase.FindAssets("", new[] { "Assets/Resources/Guns" }))
+            {
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+                if (!path.EndsWith(".glb")) continue;
+                if (AssetDatabase.LoadAssetAtPath<GameObject>(path) != null) continue;
+                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
+                Debug.Log($"[Duello] yeniden içe aktarıldı: {path} → {(AssetDatabase.LoadAssetAtPath<GameObject>(path) != null ? "model" : "HÂLÂ MODEL DEĞİL")}");
+            }
         }
 
         static void AlwaysInclude(params string[] names)
