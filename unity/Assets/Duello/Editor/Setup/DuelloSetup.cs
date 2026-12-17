@@ -52,12 +52,12 @@ namespace Duello.EditorTools
             PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.OpenGLES3 });
             PlayerSettings.Android.applicationEntry = AndroidApplicationEntry.Activity;
 
-            // Hem eski hem yeni giriş sistemi (bazı paketler eskisini kullanır)
+            // Sadece yeni giriş sistemi (Android "Both" desteklemiyor)
             var ps = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset").FirstOrDefault();
             if (ps != null)
             {
                 var so = new SerializedObject(ps); var p = so.FindProperty("activeInputHandler");
-                if (p != null && p.intValue != 2) { p.intValue = 2; so.ApplyModifiedProperties(); Debug.Log("[Duello] Giriş sistemi 'Both' yapıldı; editör yeniden başlatılmalı."); }
+                if (p != null && p.intValue != 1) { p.intValue = 1; so.ApplyModifiedProperties(); Debug.Log("[Duello] Giriş sistemi: yalnız Input System; editör yeniden başlatılmalı."); }
             }
 
             // kodla çağrılan gölgelendiriciler derlemeye girsin

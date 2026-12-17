@@ -49,13 +49,28 @@ namespace Duello
             var safe = Rect("Safe", u.Root); Stretch(safe); safe.gameObject.AddComponent<SafeArea>();
 
             u.BuildHud(safe); u.BuildMenu(safe); u.BuildLobby(safe); u.BuildPause(safe); u.BuildEnd(safe); u.BuildSettings(safe);
+            cgo.AddComponent<Orient>();
             return u;
         }
 
         // ---------- yardımcılar ----------
         public static RectTransform Rect(string n, Transform p) { var g = new GameObject(n, typeof(RectTransform)); g.transform.SetParent(p, false); return (RectTransform)g.transform; }
         public static void Stretch(RectTransform r, float l = 0, float b = 0, float rr = 0, float t = 0) { r.anchorMin = Vector2.zero; r.anchorMax = Vector2.one; r.offsetMin = new Vector2(l, b); r.offsetMax = new Vector2(-rr, -t); }
-        public static void Place(RectTransform r, Vector2 anchor, Vector2 pos, Vector2 size) { r.anchorMin = r.anchorMax = anchor; r.pivot = new Vector2(0.5f, 0.5f); r.anchoredPosition = pos; r.sizeDelta = size; }
+        public static void Place(RectTransform r, Vector2 anchor, Vector2 pos, Vector2 size)
+        {
+            r.anchorMin = r.anchorMax = anchor; r.pivot = new Vector2(0.5f, 0.5f); r.anchoredPosition = pos; r.sizeDelta = size;
+            var d = r.GetComponent<Dual>() ?? r.gameObject.AddComponent<Dual>();
+            d.PA = anchor; d.PPos = pos; d.PSize = size;
+            if (!d.HasL) { d.LA = anchor; d.LPos = pos; d.LSize = size; }
+        }
+
+        /// <summary>Yatay tutuşta bu öğenin yeri (verilmezse dikeydeki yeri kullanılır).</summary>
+        public static void Land(Component c, Vector2 anchor, Vector2 pos, Vector2? size = null)
+        {
+            var r = (RectTransform)c.transform;
+            var d = r.GetComponent<Dual>() ?? r.gameObject.AddComponent<Dual>();
+            d.HasL = true; d.LA = anchor; d.LPos = pos; d.LSize = size ?? d.PSize;
+        }
 
         public static Image Img(string n, Transform p, Color c, Sprite s = null)
         {
@@ -175,6 +190,23 @@ namespace Duello
             MenuMsg = Txt("Msg", Menu, "", 32, Red); Place(MenuMsg.rectTransform, C, new Vector2(0, -370), new Vector2(950, 90));
             var cr = Txt("Credits", Menu, "Kamera görüntüsü telefondan çıkmaz, her şey cihazda işlenir.\nModeller (CC BY 4.0): Cransh · joopjp67 · Tiago Lopes · LeroyCake · Sesler CC0", 22, new Color(1, 1, 1, 0.4f), TextAnchor.MiddleCenter, FontStyle.Normal);
             Place(cr.rectTransform, C, new Vector2(0, -560), new Vector2(950, 120));
+
+            // yatay: solda başlık ve bilgi, sağda tuşlar
+            const float LX = -470, RX = 430;
+            Land(title, C, new Vector2(LX, 250), new Vector2(820, 140));
+            Land(sub, C, new Vector2(LX, 160), new Vector2(820, 50));
+            Land(how, C, new Vector2(LX, 50), new Vector2(760, 120));
+            Land(Profile, C, new Vector2(LX, -70), new Vector2(820, 50));
+            Land(cr, C, new Vector2(LX, -400), new Vector2(820, 110));
+            Land(Name, C, new Vector2(RX - 140, 380), new Vector2(520, 100));
+            Land(SetBtn, C, new Vector2(RX + 270, 380), new Vector2(260, 100));
+            Land(Solo, C, new Vector2(RX, 245), new Vector2(800, 120));
+            Land(Range, C, new Vector2(RX, 110), new Vector2(800, 110));
+            for (int i = 0; i < 3; i++) Land(Modes[i], C, new Vector2(RX - 270 + i * 270, -25), new Vector2(260, 90));
+            Land(Create, C, new Vector2(RX - 270, -150), new Vector2(260, 105));
+            Land(Code, C, new Vector2(RX, -150), new Vector2(240, 105));
+            Land(Join, C, new Vector2(RX + 270, -150), new Vector2(260, 105));
+            Land(MenuMsg, C, new Vector2(RX, -270), new Vector2(800, 80));
         }
 
         void BuildLobby(RectTransform root)
@@ -188,6 +220,13 @@ namespace Duello
             LobbyMsg = Txt("Msg", Lobby, "Arkadaşın bu kodla katılsın.", 32, Dim, TextAnchor.MiddleCenter, FontStyle.Normal); Place(LobbyMsg.rectTransform, C, new Vector2(0, 20), new Vector2(900, 80));
             Ready = Btn("HAZIRIM", Lobby, C, new Vector2(0, -130), new Vector2(700, 130), true, 44);
             Leave = Btn("ODADAN ÇIK", Lobby, C, new Vector2(0, -290), new Vector2(500, 100));
+
+            Land(l, C, new Vector2(-440, 200));
+            Land(LobbyCode, C, new Vector2(-440, 60));
+            Land(LobbyMsg, C, new Vector2(-440, -100), new Vector2(800, 80));
+            Land(LobbyPlayers, C, new Vector2(440, 150), new Vector2(800, 200));
+            Land(Ready, C, new Vector2(440, -40), new Vector2(640, 125));
+            Land(Leave, C, new Vector2(440, -190), new Vector2(480, 100));
         }
 
         void BuildHud(RectTransform root)
@@ -240,6 +279,22 @@ namespace Duello
             Swap = RoundBtn("SİLAH", Hud, new Vector2(1, 0), new Vector2(-160, 420), 120, out _);
             Nade = RoundBtn("BOMBA", Hud, new Vector2(0, 0), new Vector2(110, 400), 120, out NadeTxt);
             Flash = RoundBtn("FLAŞ", Hud, new Vector2(0, 0), new Vector2(110, 540), 120, out FlashTxt);
+
+            // yatay: sağ başparmak ateş/şarjör/silah, sol başparmak nişan/bomba/flaş
+            var BR = new Vector2(1, 0); var BL = new Vector2(0, 0);
+            Land(Fire, BR, new Vector2(-210, 230), new Vector2(240, 240));
+            Land(Reload, BR, new Vector2(-430, 150));
+            Land(Swap, BR, new Vector2(-200, 450));
+            Land(Aim, BL, new Vector2(200, 220), new Vector2(190, 190));
+            Land(Nade, BL, new Vector2(170, 430));
+            Land(Flash, BL, new Vector2(330, 540));
+            Land(hpBg, new Vector2(0, 0.5f), new Vector2(40, 40), new Vector2(12, 420));
+            Land(HpText, new Vector2(0, 0.5f), new Vector2(60, 290));
+            Land(WName, new Vector2(1, 0.5f), new Vector2(-190, 330));
+            Land(Ammo, new Vector2(1, 0.5f), new Vector2(-190, 260));
+            Land(Banner, C, new Vector2(0, 240));
+            Land(Toast, C, new Vector2(0, 140));
+            Land(ScanHint, C, new Vector2(0, -330));
         }
 
         void BuildPause(RectTransform root)
@@ -263,6 +318,12 @@ namespace Duello
             EndStats = Txt("S", End, "", 38, Color.white, TextAnchor.MiddleCenter, FontStyle.Normal); Place(EndStats.rectTransform, C, new Vector2(0, 150), new Vector2(950, 380));
             Again = Btn("TEKRAR OYNA", End, C, new Vector2(0, -150), new Vector2(620, 130), true, 42);
             EndMenu = Btn("MENÜ", End, C, new Vector2(0, -300), new Vector2(460, 110));
+
+            Land(EndTitle, C, new Vector2(0, 410), new Vector2(1000, 120));
+            Land(EndMsg, C, new Vector2(0, 320), new Vector2(1000, 70));
+            Land(EndStats, C, new Vector2(0, 110), new Vector2(1000, 300));
+            Land(Again, C, new Vector2(-290, -200), new Vector2(560, 125));
+            Land(EndMenu, C, new Vector2(290, -200), new Vector2(440, 110));
         }
 
         void BuildSettings(RectTransform root)
@@ -275,6 +336,12 @@ namespace Duello
             Volume = MakeSlider(Settings, C, new Vector2(0, 260), new Vector2(700, 60));
             Vibrate = MakeToggle(Settings, "TİTREŞİM", C, new Vector2(0, 100));
             SetBack = Btn("GERİ", Settings, C, new Vector2(0, -150), new Vector2(500, 120), true);
+
+            Land(t, C, new Vector2(0, 390));
+            Land(vl, C, new Vector2(0, 240));
+            Land(Volume, C, new Vector2(0, 170));
+            Land(Vibrate, C, new Vector2(0, 30));
+            Land(SetBack, C, new Vector2(0, -170));
         }
 
         static Slider MakeSlider(Transform p, Vector2 a, Vector2 pos, Vector2 size)
@@ -307,6 +374,35 @@ namespace Duello
     }
 
     /// <summary>Çentik ve alt çubuğun altında tuş kalmasın.</summary>
+    /// <summary>Öğenin dikey ve yatay tutuştaki yeri.</summary>
+    public class Dual : MonoBehaviour
+    {
+        public Vector2 PA, PPos, PSize, LA, LPos, LSize; public bool HasL;
+        public void Apply(bool land)
+        {
+            var r = (RectTransform)transform;
+            r.anchorMin = r.anchorMax = land ? LA : PA;
+            r.anchoredPosition = land ? LPos : PPos;
+            r.sizeDelta = land ? LSize : PSize;
+        }
+    }
+
+    /// <summary>Telefon döndürülünce ekran düzenini değiştirir.</summary>
+    public class Orient : MonoBehaviour
+    {
+        CanvasScaler m_Sc; int m_Last = -1;
+        void Awake() { m_Sc = GetComponent<CanvasScaler>(); Apply(); }
+        void Update() { Apply(); }
+        void Apply()
+        {
+            int land = Screen.width > Screen.height ? 1 : 0;
+            if (land == m_Last) return;
+            m_Last = land;
+            m_Sc.referenceResolution = land == 1 ? new Vector2(1920, 1080) : new Vector2(1080, 1920);
+            foreach (var d in GetComponentsInChildren<Dual>(true)) d.Apply(land == 1);
+        }
+    }
+
     public class SafeArea : MonoBehaviour
     {
         Rect m_Last; RectTransform m_R;
