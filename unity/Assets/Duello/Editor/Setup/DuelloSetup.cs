@@ -33,6 +33,11 @@ namespace Duello.EditorTools
             PlayerSettings.allowedAutorotateToLandscapeLeft = true;
             PlayerSettings.allowedAutorotateToLandscapeRight = true;
             PlayerSettings.SplashScreen.showUnityLogo = false;
+            // ARCore şart, derinlik sensörü isteğe bağlı (yoksa oyun çok az telefona kurulur)
+            var arcore = UnityEditor.XR.ARCore.ARCoreSettings.GetOrCreateSettings();
+            arcore.requirement = UnityEditor.XR.ARCore.ARCoreSettings.Requirement.Required;
+            arcore.depth = UnityEditor.XR.ARCore.ARCoreSettings.Requirement.Optional;
+            EditorUtility.SetDirty(arcore);
             PlayerSettings.colorSpace = ColorSpace.Gamma;
 
             // iOS

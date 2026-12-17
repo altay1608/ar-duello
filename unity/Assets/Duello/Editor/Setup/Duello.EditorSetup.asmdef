@@ -3,18 +3,32 @@
     "rootNamespace": "Duello.EditorTools",
     "references": [
         "Unity.XR.Management",
-        "Unity.XR.Management.Editor"
+        "Unity.XR.Management.Editor",
+        "Unity.XR.ARCore.Editor"
     ],
-    "includePlatforms": ["Editor"],
+    "includePlatforms": [
+        "Editor"
+    ],
     "excludePlatforms": [],
     "allowUnsafeCode": false,
     "overrideReferences": false,
     "precompiledReferences": [],
     "autoReferenced": false,
-    "defineConstraints": ["DUELLO_XRM", "DUELLO_ARF"],
+    "defineConstraints": [
+        "DUELLO_XRM",
+        "DUELLO_ARF"
+    ],
     "versionDefines": [
-        { "name": "com.unity.xr.management", "expression": "4.0.0", "define": "DUELLO_XRM" },
-        { "name": "com.unity.xr.arfoundation", "expression": "6.0.0", "define": "DUELLO_ARF" }
+        {
+            "name": "com.unity.xr.management",
+            "expression": "4.0.0",
+            "define": "DUELLO_XRM"
+        },
+        {
+            "name": "com.unity.xr.arfoundation",
+            "expression": "6.0.0",
+            "define": "DUELLO_ARF"
+        }
     ],
     "noEngineReferences": false
 }
