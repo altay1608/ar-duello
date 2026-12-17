@@ -950,7 +950,9 @@ async function openCamera() {
 async function prepare() {
   const g = initGyro();                                  // iOS: izin isteği dokunuşla aynı anda başlamalı
   await initAudio().catch(() => {}); await g; await openCamera();
-  try { await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); await screen.orientation?.lock?.('landscape'); } catch (_) {}
+  if (!window.Capacitor?.isNativePlatform?.()) {        // uygulamada gereksiz: iOS 'tam ekran' şeridi çıkarıyor
+    try { await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); await screen.orientation?.lock?.('landscape'); } catch (_) {}
+  }
   try { await navigator.wakeLock?.request('screen'); } catch (_) {}
 }
 const camErr = e => e?.name === 'NotAllowedError' ? 'Kamera izni verilmedi. Tarayıcı ayarlarından kameraya izin verip tekrar dene.' : (e?.message || String(e));
