@@ -1,3 +1,4 @@
+#define DUELLO_FEED_TEST
 // AR oturumunu, kamerayı ve odanın zeminini (düzlemler) kodla kurar. Sahnede hazır nesne gerekmez.
 using System.Collections.Generic;
 using Unity.XR.CoreUtils;
@@ -66,7 +67,7 @@ namespace Duello
             CamMgr.requestedFacingDirection = CameraFacingDirection.World;
             CamMgr.autoFocusRequested = true;
             CamMgr.requestedLightEstimation = LightEstimation.AmbientIntensity;
-#if UNITY_IOS && !UNITY_EDITOR
+#if (UNITY_IOS && !UNITY_EDITOR) || DUELLO_FEED_TEST
             // iPhone: kamera görüntüsünü kendi çizicimiz basar (yerleşik arka plan bu projede çizilmiyordu)
             Feed = ArFeed.Attach(Cam, CamMgr);
             if (Feed == null) Background = camGo.AddComponent<ARCameraBackground>();
