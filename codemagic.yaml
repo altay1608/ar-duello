@@ -1,0 +1,23 @@
+# Düello 2.0 Android (Unity): Windows'taki Unity'nin çıkardığı AAB yükleme anahtarıyla imzalanır.
+workflows:
+  unity-android:
+    name: Duello 2.0 Android (Unity)
+    max_build_duration: 20
+    instance_type: mac_mini_m2
+    environment:
+      android_signing:
+        - apartman_keystore
+      java: 21
+    scripts:
+      - name: AAB imzala
+        script: |
+          set -e
+          mkdir -p out
+          cp ci/Duello-unsigned.aab out/in.aab
+          cd out
+          zip -q -d in.aab 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.EC' 'META-INF/*.DSA' 'META-INF/MANIFEST.MF' || true
+          jarsigner -sigalg SHA256withRSA -digestalg SHA-256 -keystore "$CM_KEYSTORE_PATH" -storepass "$CM_KEYSTORE_PASSWORD" -keypass "$CM_KEY_PASSWORD" -signedjar Duello-2.0.0-100.aab in.aab "$CM_KEY_ALIAS"
+          jarsigner -verify Duello-2.0.0-100.aab | tail -1
+          keytool -printcert -jarfile Duello-2.0.0-100.aab | grep -i "SHA1\|Owner" | head -3
+    artifacts:
+      - out/Duello-2.0.0-100.aab
