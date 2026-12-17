@@ -47,6 +47,8 @@ namespace Duello.EditorTools
                     case "stop": EditorApplication.ExitPlaymode(); break;
                     case "refresh": AssetDatabase.Refresh(); break;
                     case "reimport": DuelloSetup.ReimportModels(); break;
+                    case "portrait": DuelloGameView.Portrait(); break;
+                    case "landscape": DuelloGameView.Landscape(); break;
                     case "scene": UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/Duello/Main.unity"); break;
                     default: Out("bilinmeyen komut: " + cmd); return;
                 }
