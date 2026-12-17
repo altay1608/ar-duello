@@ -22,6 +22,9 @@ namespace Duello
         public XROrigin Origin { get; private set; }
         public float FloorY { get; private set; }
         public bool HasFloor { get; private set; }
+        /// <summary>Gelen kamera karesi sayısı (0 kalırsa kamera açılmamıştır).</summary>
+        public int Frames { get; private set; }
+        public void SetOcclusion(bool on) { if (Occlusion) Occlusion.enabled = on; }
 
         Transform m_Floor;
         static readonly List<ARRaycastHit> s_Hits = new();
@@ -63,9 +66,11 @@ namespace Duello
             CamMgr.autoFocusRequested = true;
             CamMgr.requestedLightEstimation = LightEstimation.AmbientIntensity;
             Background = camGo.AddComponent<ARCameraBackground>();
+            CamMgr.frameReceived += _ => Frames++;
 #if !UNITY_EDITOR
             Occlusion = camGo.AddComponent<AROcclusionManager>();
             Occlusion.requestedEnvironmentDepthMode = EnvironmentDepthMode.Fastest;   // destekleyen telefonda drone duvarın arkasına girer
+            Occlusion.enabled = Settings.Occlusion;   // varsayılan kapalı (LiDAR'sız telefonda işe yaramaz)
 #endif
 
             Origin = originGo.AddComponent<XROrigin>();

@@ -21,6 +21,8 @@ namespace Duello
         public static float Volume { get => PlayerPrefs.GetFloat("vol", 1f); set => PlayerPrefs.SetFloat("vol", value); }
         public static bool Vibrate { get => PlayerPrefs.GetInt("vib", 1) == 1; set => PlayerPrefs.SetInt("vib", value ? 1 : 0); }
         public static bool Bodycam { get => PlayerPrefs.GetInt("bodycam", 1) == 1; set => PlayerPrefs.SetInt("bodycam", value ? 1 : 0); }
+        public static bool Shadows { get => PlayerPrefs.GetInt("shadows", 1) == 1; set => PlayerPrefs.SetInt("shadows", value ? 1 : 0); }
+        public static bool Occlusion { get => PlayerPrefs.GetInt("occl2", 0) == 1; set => PlayerPrefs.SetInt("occl2", value ? 1 : 0); }
     }
 
     public partial class Game : MonoBehaviour
@@ -118,6 +120,10 @@ namespace Duello
             u.Vibrate.onValueChanged.AddListener(v => Duello.Settings.Vibrate = v);
             u.Bodycam.isOn = Duello.Settings.Bodycam;
             u.Bodycam.onValueChanged.AddListener(v => { Duello.Settings.Bodycam = v; m_Cam.SetOn(v); });
+            u.Shadows.isOn = Duello.Settings.Shadows;
+            u.Shadows.onValueChanged.AddListener(v => { Duello.Settings.Shadows = v; m_Shadow.SetOn(v); });
+            u.Occl.isOn = Duello.Settings.Occlusion;
+            u.Occl.onValueChanged.AddListener(v => { Duello.Settings.Occlusion = v; m_Ar.SetOcclusion(v); });
             SelectMode(0);
             // mağaza
             u.ShopBtn.onClick.AddListener(OpenShop);
@@ -127,7 +133,7 @@ namespace Duello
             u.ShopAction.onClick.AddListener(ShopBuy);
             Economy.Changed += () => { RenderGold(); m_Gun.ApplySkins(); };
         }
-        bool m_ReadyFlag;
+        bool m_ReadyFlag; float m_EnterT;
 
         // ---------- mağaza ----------
         int m_ShopGun; string m_ShopSkin = "std";
@@ -245,7 +251,7 @@ namespace Duello
         void EnterGame()
         {
             m_Ui.ShowOnly(null); m_Ui.Hud.gameObject.SetActive(true);
-            m_Running = true; m_Pose.Running = true;
+            m_Running = true; m_Pose.Running = true; m_EnterT = Time.unscaledTime;
             m_Shadow.Reanchor();
         }
 
@@ -534,7 +540,11 @@ namespace Duello
                     u.Score.text = $"SEN {m_Kills} - {m_EKills} {m_Foe.ToUpperInvariant()}  ·  RAKİP CAN {Mathf.RoundToInt(m_EHp)}";
                     var s = Mathf.CeilToInt(m_Left); u.Timer.text = (m_Phase == "hide" ? (m_Role == "hider" ? "SAKLAN " : "BEKLE ") : "") + $"{s / 60}:{s % 60:00}"; break;
             }
-            u.ScanHint.gameObject.SetActive((m_Mode == Mode.Range || m_Crate) && !m_Ar.HasFloor);
+            // kamera görüntüsü gelmiyorsa nedenini göster (AR oturumu durumu)
+            bool noFeed = m_Ar.Frames == 0 && Time.unscaledTime - m_EnterT > 3f;
+            if (noFeed) u.ScanHint.text = $"Kamera görüntüsü gelmiyor · AR: {UnityEngine.XR.ARFoundation.ARSession.state} · {UnityEngine.XR.ARFoundation.ARSession.notTrackingReason}";
+            else if (u.ScanHint.text.StartsWith("Kamera")) u.ScanHint.text = "Telefonu yavaşça gezdir, zemini tarıyorum…";
+            u.ScanHint.gameObject.SetActive(noFeed || ((m_Mode == Mode.Range || m_Crate) && !m_Ar.HasFloor));
             // nişangâh: dağılma kadar açılır
             var spread = SpreadPx() / Mathf.Max(1, Screen.height) * 1920f;
             for (int i = 0; i < 4; i++)

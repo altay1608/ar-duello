@@ -32,7 +32,7 @@ namespace Duello
         public Image HpFill, Hurt, White, HitMark, Scope, Threat; public RectTransform Cross;
         public HoldButton Fire, Aim; public Button Reload, Swap, Nade, Flash, PauseBtn;
         // duraklat / bitiş / ayarlar
-        public Button Resume, Quit, Again, EndMenu, SetBack, PauseSet; public Text EndTitle, EndMsg, EndStats; public Slider Volume; public Toggle Vibrate, Bodycam;
+        public Button Resume, Quit, Again, EndMenu, SetBack, PauseSet; public Text EndTitle, EndMsg, EndStats; public Slider Volume; public Toggle Vibrate, Bodycam, Shadows, Occl;
 
         public static Ui Build(Transform parent)
         {
@@ -397,14 +397,18 @@ namespace Duello
             Volume = MakeSlider(Settings, C, new Vector2(0, 260), new Vector2(700, 60));
             Vibrate = MakeToggle(Settings, "TİTREŞİM", C, new Vector2(0, 100));
             Bodycam = MakeToggle(Settings, "VÜCUT KAMERASI", C, new Vector2(0, -30));
-            SetBack = Btn("GERİ", Settings, C, new Vector2(0, -220), new Vector2(500, 120), true);
+            Shadows = MakeToggle(Settings, "GÖLGELER", C, new Vector2(0, -160));
+            Occl = MakeToggle(Settings, "DERİNLİK (LIDAR)", C, new Vector2(0, -290));
+            SetBack = Btn("GERİ", Settings, C, new Vector2(0, -480), new Vector2(500, 120), true);
 
-            Land(t, C, new Vector2(0, 390));
-            Land(vl, C, new Vector2(0, 240));
-            Land(Volume, C, new Vector2(0, 170));
-            Land(Vibrate, C, new Vector2(0, 40));
-            Land(Bodycam, C, new Vector2(0, -80));
-            Land(SetBack, C, new Vector2(0, -230));
+            Land(t, C, new Vector2(0, 420));
+            Land(vl, C, new Vector2(0, 300));
+            Land(Volume, C, new Vector2(0, 240));
+            Land(Vibrate, C, new Vector2(-330, 120), new Vector2(600, 100));
+            Land(Bodycam, C, new Vector2(330, 120), new Vector2(600, 100));
+            Land(Shadows, C, new Vector2(-330, -10), new Vector2(600, 100));
+            Land(Occl, C, new Vector2(330, -10), new Vector2(600, 100));
+            Land(SetBack, C, new Vector2(0, -200));
         }
 
         static Slider MakeSlider(Transform p, Vector2 a, Vector2 pos, Vector2 size)

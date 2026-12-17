@@ -65,6 +65,15 @@ namespace Duello
             Part(PrimitiveType.Cube, m_Arms, new Vector3(0.03f, -0.16f, 0.5f), new Vector3(0.04f, 0.14f, 0.07f), mat);        // şarjör
 
             Reanchor();
+            SetOn(Settings.Shadows);
+        }
+
+        public void SetOn(bool on)
+        {
+            if (m_Sun) { m_Sun.shadows = on ? LightShadows.Soft : LightShadows.None; m_Sun.enabled = on; }
+            if (m_Catcher) m_Catcher.gameObject.SetActive(on);
+            if (m_Root) m_Root.gameObject.SetActive(on);
+            QualitySettings.shadows = on ? ShadowQuality.All : ShadowQuality.Disable;
         }
 
         /// <summary>Işığı oyuncunun arkasına alır: gölge önüne düşer, aşağı bakınca görünür. Maç başında çağrılır.</summary>
