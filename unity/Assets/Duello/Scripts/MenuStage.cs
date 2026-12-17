@@ -15,7 +15,7 @@ namespace Duello
         {
             ("ak", "Models3D/ak74/ak74", "AK-74M", 1.5f, new[] { "ak74m" }),
             ("shotgun", "Models3D/shotgun/shotgun", "REMINGTON 870", 1.5f, new[] { "remington" }),
-            ("sniper", "Models3D/sniper/sniper", "KESKİN NİŞANCI", 1.6f, new[] { "rifle", "other" }),
+            ("sniper", "Models3D/sniper/sniper", "AWP", 1.75f, new[] { "awp" }),
             ("pistol", "Models3D/pistol/pistol", "FN 502", 0.78f, new[] { "material" }),
         };
 

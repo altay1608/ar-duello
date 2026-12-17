@@ -39,9 +39,9 @@ namespace Duello
                 Head = 40, Torso = 30, Limb = 14, Hip = 0.075f, Ads = 0.055f, Reload = 2.8f, Kick = 2.2f,
                 Pos = P(0.05f, -0.23f, -0.04f), AdsOff = P(-0.11f, 0.02f, 0f), AdsFov = 7, Flash = F(-0.055f, 0.165f, 0.98f), FlashSize = 0.12f,
                 IdleClip = "SG_FPS_Idle", FireClip = "SG_FPS_Shot", ReloadClip = "SG_FPS_Reload", FitFire = true },
-            new() { Key = "sniper", Name = "KESKİN NİŞANCI", Model = "Models3D/sniper/sniper", Shot = "shot_sniper", Rpm = 40, Mag = 5, Mags = 3, Pellets = 1, Scope = true,
+            new() { Key = "sniper", Name = "AWP", Model = "Models3D/sniper/sniper", Shot = "shot_sniper", Rpm = 40, Mag = 5, Mags = 3, Pellets = 1, Scope = true,
                 Head = 500, Torso = 280, Limb = 110, Hip = 0.085f, Ads = 0.0008f, Reload = 3f, Kick = 2.6f,
-                Pos = P(0.07f, -0.27f, -0.1f), AdsOff = P(-0.14f, 0.06f, 0.05f), AdsFov = 9, Flash = F(-0.07f, 0.16f, 1f), FlashSize = 0.1f,
+                Pos = P(0.07f, -0.27f, -0.1f), AdsOff = P(-0.14f, 0.06f, 0.05f), AdsFov = 9, Flash = F(-0.06f, 0.19f, 1.22f), FlashSize = 0.1f,
                 IdleClip = "SRifle_Idle", FireClip = "SRifle_Shot_nosight", ReloadClip = "SRifle_Reload", FitFire = true },
         };
 

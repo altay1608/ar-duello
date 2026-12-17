@@ -191,7 +191,7 @@ namespace Duello
             Code.contentType = InputField.ContentType.IntegerNumber;
             Join = Btn("KATIL", Menu, C, new Vector2(300, -250), new Vector2(300, 110));
             MenuMsg = Txt("Msg", Menu, "", 32, Red); Place(MenuMsg.rectTransform, C, new Vector2(0, -370), new Vector2(950, 90));
-            var cr = Txt("Credits", Menu, "Kamera görüntüsü telefondan çıkmaz, her şey cihazda işlenir.\nModeller (CC BY 4.0): Cransh · joopjp67 · Tiago Lopes · LeroyCake · Sesler CC0", 22, new Color(1, 1, 1, 0.4f), TextAnchor.MiddleCenter, FontStyle.Normal);
+            var cr = Txt("Credits", Menu, "Kamera görüntüsü telefondan çıkmaz, her şey cihazda işlenir.\nModeller (CC BY 4.0): Cransh · M37_R, DjMaesen, MaximDedyuchev (AWP) · joopjp67 · Tiago Lopes · LeroyCake · Sesler CC0", 22, new Color(1, 1, 1, 0.4f), TextAnchor.MiddleCenter, FontStyle.Normal);
             Place(cr.rectTransform, C, new Vector2(0, -560), new Vector2(950, 120));
 
             // silahın adı (sahnenin önünde) ve geliştirici imzası

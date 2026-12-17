@@ -16,12 +16,12 @@ namespace Duello
     {
         public static event Action Changed;
 
-        public static readonly (string key, string name)[] Guns = { ("ak", "AK-74M"), ("shotgun", "POMPALI"), ("sniper", "KESKİN"), ("pistol", "TABANCA") };
+        public static readonly (string key, string name)[] Guns = { ("ak", "AK-74M"), ("shotgun", "POMPALI"), ("sniper", "AWP"), ("pistol", "TABANCA") };
 
         /// <summary>Silah modellerinde "silahın kendisi" olan malzemelerin ad parçaları (kollar hariç).</summary>
         public static readonly Dictionary<string, string[]> Body = new()
         {
-            ["ak"] = new[] { "ak74m" }, ["shotgun"] = new[] { "remington" }, ["sniper"] = new[] { "rifle", "other" }, ["pistol"] = new[] { "material" },
+            ["ak"] = new[] { "ak74m" }, ["shotgun"] = new[] { "remington" }, ["sniper"] = new[] { "awp_body" }, ["pistol"] = new[] { "material" },
         };
 
         public static readonly SkinDef[] Skins =
