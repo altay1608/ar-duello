@@ -32,7 +32,7 @@ namespace Duello
         public Image HpFill, Hurt, White, HitMark, Scope, Threat; public RectTransform Cross;
         public HoldButton Fire, Aim; public Button Reload, Swap, Nade, Flash, PauseBtn;
         // duraklat / bitiş / ayarlar
-        public Button Resume, Quit, Again, EndMenu, SetBack, PauseSet; public Text EndTitle, EndMsg, EndStats; public Slider Volume; public Toggle Vibrate, Bodycam, Shadows, Occl;
+        public Button Resume, Quit, Again, EndMenu, SetBack, PauseSet; public Text EndTitle, EndMsg, EndStats; public Slider Volume; public Toggle Vibrate, Bodycam, Shadows, Occl; public Text SetInfo;
 
         public static Ui Build(Transform parent)
         {
@@ -409,6 +409,8 @@ namespace Duello
             Land(Shadows, C, new Vector2(-330, -10), new Vector2(600, 100));
             Land(Occl, C, new Vector2(330, -10), new Vector2(600, 100));
             Land(SetBack, C, new Vector2(0, -200));
+            SetInfo = Txt("Info", Settings, "", 22, Dim, TextAnchor.MiddleCenter, FontStyle.Normal); Place(SetInfo.rectTransform, C, new Vector2(0, -620), new Vector2(1000, 90));
+            Land(SetInfo, C, new Vector2(0, -330), new Vector2(1600, 70));
         }
 
         static Slider MakeSlider(Transform p, Vector2 a, Vector2 pos, Vector2 size)

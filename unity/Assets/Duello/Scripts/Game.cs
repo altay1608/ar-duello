@@ -491,6 +491,11 @@ namespace Duello
         {
             float dt = Time.unscaledDeltaTime;
             UpdateFx(dt);
+            if (m_Ui.Settings.gameObject.activeSelf)
+            {
+                var bg = m_Ar.Background; var mat = bg ? bg.material : null;
+                m_Ui.SetInfo.text = $"AR {UnityEngine.XR.ARFoundation.ARSession.state} · {UnityEngine.XR.ARFoundation.ARSession.notTrackingReason} · kare {m_Ar.Frames} · arka plan {(bg && bg.enabled ? "açık" : "kapalı")} {(mat ? mat.shader.name : "-")} {(mat && mat.shader.isSupported ? "" : "DESTEKSİZ")} · v{Application.version}";
+            }
             if (!m_Running || m_Paused) return;
             var w = W;
             m_Gun.Ads = Mathf.MoveTowards(m_Gun.Ads, m_Aiming && !m_Reloading ? 1 : 0, dt * 6f);
