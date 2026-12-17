@@ -285,6 +285,56 @@ const world = new THREE.Group(); camera.add(world);
 const gear = createGear(camera);                          // rakibin üstündeki kask, maske, yelek
 const gearOn = qs.get('kostum') === '1';               // deneysel, varsayılan kapalı
 const sway = { x: 0, y: 0 }, _lr = new THREE.Vector3();
+/* geri tepme yayı: atışta namlu kalkar, silah geri gelir, yana yatar; yay toparlar */
+const RS = { rx: 0, ry: 0, rz: 0, px: 0, py: 0, pz: 0, vrx: 0, vry: 0, vrz: 0, vpx: 0, vpy: 0, vpz: 0 };
+function rsStep(dt) {
+  dt = Math.min(dt, 0.05);
+  for (const k of ['rx', 'ry', 'rz', 'px', 'py', 'pz']) { const v = 'v' + k; RS[v] += (-RS[k] * 140 - RS[v] * 15) * dt; RS[k] += RS[v] * dt; }
+}
+const rnd = (a, b) => a + Math.random() * (b - a);
+let lowT = 0;          // aşağı bakınca silahı indirme (0..1)
+const aim = { x: 0, y: 0, roll: 0 };   // artı işaretinin kayması (px) ve dönmesi (rad)
+/* oyuncunun gölgesi: görünmez vücut + silah, tahmini zemine gölge düşürür (aşağı bakınca görünür) */
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const EYE = 1.45;
+const shadowSun = new THREE.DirectionalLight(0xffffff, 0.0001); shadowSun.castShadow = true;
+shadowSun.shadow.mapSize.set(1024, 1024); Object.assign(shadowSun.shadow.camera, { left: -2.5, right: 2.5, top: 2.5, bottom: -2.5, near: 0.1, far: 10 });
+shadowSun.shadow.bias = -0.002; shadowSun.shadow.radius = 4;
+world.add(shadowSun, shadowSun.target);
+const floorShadow = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), new THREE.ShadowMaterial({ opacity: 0.42 }));
+floorShadow.rotation.x = -Math.PI / 2; floorShadow.position.y = -EYE; floorShadow.receiveShadow = true; world.add(floorShadow);
+const bodyShadow = new THREE.Group(); world.add(bodyShadow);
+const ghost = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+function ghostPart(geo, parent, x, y, z, sx = 1, sy = 1, sz = 1) { const m = new THREE.Mesh(geo, ghost); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; parent.add(m); return m; }
+const capG = new THREE.CapsuleGeometry(0.5, 1, 4, 8), sphG = new THREE.SphereGeometry(0.5, 12, 8), boxG = new THREE.BoxGeometry(1, 1, 1);
+ghostPart(sphG, bodyShadow, 0, 0.02, 0.06, 0.23, 0.25, 0.23);                 // kafa
+ghostPart(capG, bodyShadow, 0, -0.33, 0.05, 0.42, 0.22, 0.24);                // gövde
+ghostPart(capG, bodyShadow, 0, -0.62, 0.05, 0.34, 0.12, 0.22);                // bel
+const legs = [-0.1, 0.1].map(x => { const hip = new THREE.Group(); hip.position.set(x, -0.7, 0.05); bodyShadow.add(hip); ghostPart(capG, hip, 0, -0.38, 0, 0.15, 0.5, 0.15); return hip; });
+const armsG = new THREE.Group(); armsG.position.set(0, -0.25, 0.02); bodyShadow.add(armsG);
+function ghostLimb(a, b, r) { const d = new THREE.Vector3().subVectors(b, a), m = ghostPart(capG, armsG, (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2, r * 2, d.length() * 0.5 + r, r * 2); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); }
+ghostLimb(new THREE.Vector3(0.2, 0, 0), new THREE.Vector3(0.05, -0.12, -0.4), 0.075);
+ghostLimb(new THREE.Vector3(-0.2, 0, 0), new THREE.Vector3(0, -0.08, -0.5), 0.075);
+ghostPart(boxG, armsG, 0.03, -0.07, -0.62, 0.05, 0.11, 0.62);              // silah
+ghostPart(boxG, armsG, 0.03, -0.16, -0.5, 0.04, 0.14, 0.07);               // şarjör
+let shYaw = 0, shPitch = 0, shPhase = 0, shSpeed = 0;
+const _fw = new THREE.Vector3();
+function shadowAnchor() {   // ışık oyuncunun arkasında: gölge önüne düşer
+  _fw.set(0, 0, -1).applyQuaternion(devQ); const yaw = Math.atan2(-_fw.x, -_fw.z);
+  const el = rad(52), az = yaw + rad(18);
+  shadowSun.position.set(Math.sin(az) * Math.cos(el) * 4, Math.sin(el) * 4 - EYE, Math.cos(az) * Math.cos(el) * 4);
+  shadowSun.target.position.set(0, -EYE, 0);
+}
+function shadowUpdate(dt) {
+  _fw.set(0, 0, -1).applyQuaternion(devQ);
+  const yaw = Math.atan2(-_fw.x, -_fw.z), pitch = Math.asin(clamp(_fw.y, -1, 1));
+  shYaw += Math.atan2(Math.sin(yaw - shYaw), Math.cos(yaw - shYaw)) * Math.min(1, dt * 8);
+  shPitch += (clamp(pitch, -0.8, 1) - shPitch) * Math.min(1, dt * 10);
+  bodyShadow.rotation.y = shYaw; armsG.rotation.x = shPitch * 0.85;
+  shSpeed += ((stepAt && performance.now() - stepAt < 700 ? 1 : 0) - shSpeed) * Math.min(1, dt * 4);
+  shPhase += dt * (2 + shSpeed * 5); const sw = Math.sin(shPhase) * 0.5 * shSpeed;
+  legs[0].rotation.x = sw; legs[1].rotation.x = -sw;
+}
 const LEAN_DIR = qs.get('yat') === 'ters' ? -1 : 1;
 
 /* ================= ikmal kutusu ================= */
@@ -511,6 +561,22 @@ async function poseLoop() {
   }
 }
 let zoom = 1;
+/* vücut kamerası görünümü */
+let camKick = 0, bcBlur = 0, bcLastBlur = -1, bcLastOn = null;
+const grainUrl = (() => { const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d'), d = x.createImageData(96, 96);
+  for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 26; }
+  x.putImageData(d, 0, 0); return c.toDataURL(); })();
+function bodycamUpdate(dt) {
+  const on = P.bodycam !== false, st = $('stage');
+  if (on !== bcLastOn) { bcLastOn = on; st.classList.toggle('bc', on); $('bcam').style.backgroundImage = on ? `radial-gradient(ellipse at center, transparent 48%, rgba(0,0,0,.62) 100%), url(${grainUrl})` : 'none'; }
+  camKick = Math.max(0, camKick - dt * 7);
+  if (!on) return;
+  const speed = Math.hypot(dQ.x, dQ.y) * 2 / Math.max(dt, 0.001);      // dönme hızı (rad/sn)
+  bcBlur += (clamp((speed - 0.8) * 0.9, 0, 3) - bcBlur) * Math.min(1, dt * 10);
+  const b = Math.round(bcBlur * 2) / 2 + (camKick > 0.4 ? 0.5 : 0);
+  if (b !== bcLastBlur) { bcLastBlur = b; st.style.setProperty('--bcblur', b + 'px'); }
+  $('bcam').style.backgroundPosition = `center, ${(Math.random() * 96) | 0}px ${(Math.random() * 96) | 0}px`;
+}
 function toScreen(l) {
   const Wd = innerWidth, Hd = innerHeight, vw = video.videoWidth || 1280, vh = video.videoHeight || 720;
   const s = Math.max(Wd / vw, Hd / vh), dw = vw * s, dh = vh * s;
@@ -666,7 +732,7 @@ function fire(now) {
   if (now - S.lastShot < 60000 / w.rpm) return;
   if (a.ammo <= 0) { S.lastShot = now; sfx.dry(); if (a.mags > 0) reload(); return; }
   S.lastShot = now; a.ammo--; S.shots++;
-  const c = { x: innerWidth / 2, y: innerHeight / 2 }, hits = []; let first = c, crateHit = false;
+  const c = { x: innerWidth / 2 + aim.x, y: innerHeight / 2 + aim.y }, hits = []; let first = c, crateHit = false;   // artı işaretinin olduğu yer
   const cs = crateScreen();
   for (let i = 0; i < w.pellets; i++) {
     const ang = Math.random() * 6.2832, r = Math.sqrt(Math.random()) * spreadPx(), pt = { x: c.x + Math.cos(ang) * r, y: c.y + Math.sin(ang) * r };
@@ -678,6 +744,7 @@ function fire(now) {
     if (zone) { hits.push(zone); dmgNumber(pt, w.dmg[zone], zone); sparks(pt, zone === 'head'); }
   }
   S.bloom = Math.min(0.035, S.bloom + 0.006 * w.kick); S.kick = Math.min(2.6, w.kick);
+  { const k = w.kick * (1 - S.ads * 0.55); RS.vrx += rnd(1.75, 2.45) * k; RS.vry += rnd(-0.7, 0.7) * k; RS.vrz += rnd(-1.2, 1.2) * k; RS.vpx += rnd(-0.08, 0.08) * k; RS.vpy += 0.15 * k; RS.vpz += 0.55 * k; camKick = Math.min(3, camKick + w.kick); }
   sfx.shot(S.w); tracer(first); ejectShell();
   if (act.fire) { const cfg = rigs[rigKey].cfg, cd = act.fire.getClip().duration; act.fire.timeScale = cfg.fit ? Math.max(1, cd / (60 / w.rpm * 0.95)) : 1; act.fire.reset().play(); }
   if (flash && !(w.scope && S.ads > 0.6)) { flash.visible = true; flash.material.rotation = Math.random() * 6.28; flash.scale.setScalar((1.7 + Math.random() * 1.1) * Math.min(1.5, 0.8 + w.kick * 0.2) * rigs[rigKey].cfg.fk); muzzleLight.intensity = 6; setTimeout(() => { flash.visible = false; muzzleLight.intensity = 0; }, 45); }
@@ -777,7 +844,7 @@ function finish(title, msg, won = false, counted = true) {
 }
 function enterGame() {
   for (const id of ['start', 'lobby', 'dead', 'pause']) $(id).hidden = true;
-  $('hud').hidden = false; S.running = true; S.lmAt = performance.now(); resize(); poseLoop(); ui();
+  $('hud').hidden = false; shadowAnchor(); S.running = true; S.lmAt = performance.now(); resize(); poseLoop(); ui();
 }
 function toMenu() {
   S.running = false; S.net = false; net.send({ t: 'leave' }); net.room = null;
@@ -855,7 +922,17 @@ function frame() {
   const pf = asp < 1 ? (1 - S.ads) * clamp((1 - asp) * 2.2, 0, 1) : 0;
   gunPivot.position.set(ADS.x * S.ads + PORT.x * pf + Math.sin(t * 1.3) * 0.0015 * idle + sway.x, ADS.y * S.ads + PORT.y * pf + Math.sin(t * 2.1) * 0.0012 * idle + sway.y - dip, ADS.z * S.ads + PORT.z * pf + S.kick * 0.012 * (1 - S.ads * 0.5));
   gunPivot.position.x += S.lean * 0.07 * (1 - S.ads * 0.6); gunPivot.position.y -= Math.abs(S.lean) * 0.02;
-  gunPivot.rotation.set(S.kick * 0.035 * (1 - S.ads * 0.5) + ADS.rx * S.ads + dip * 3, ADS.ry * S.ads - sway.x * 2, -S.lean * 0.55);
+  rsStep(dt);
+  _fw.set(0, 0, -1).applyQuaternion(devQ);
+  const lowTarget = gyro ? clamp((-0.45 - _fw.y) / 0.4, 0, 1) * (1 - S.ads) : 0;
+  lowT += (lowTarget * lowTarget * (3 - 2 * lowTarget) - lowT) * Math.min(1, dt * 6);
+  gunPivot.position.x += RS.px + 0.01 * lowT; gunPivot.position.y += RS.py - 0.018 * lowT; gunPivot.position.z += RS.pz + 0.03 * lowT;
+  const kickRot = S.kick * 0.035 * (1 - S.ads * 0.5), roll = -S.lean * 0.55 + RS.rz + 0.24 * lowT;
+  gunPivot.rotation.set(kickRot + ADS.rx * S.ads + dip * 3 + RS.rx - 0.3 * lowT, ADS.ry * S.ads - sway.x * 2 + RS.ry - 0.1 * lowT, roll);
+  // artı işareti namlunun baktığı yeri izler: geri tepince kalkar, yaylanınca kayar, silah yatınca döner
+  { const f = innerHeight / (2 * Math.tan(rad(camera.fov / 2))), yawD = clamp(-sway.x * 2 + RS.ry, -0.2, 0.2), upD = clamp(kickRot + RS.rx, -0.2, 0.24);
+    aim.x = -Math.tan(yawD) * f * 0.85; aim.y = -Math.tan(upD) * f * 0.85; aim.roll = roll; }
+  shadowUpdate(dt); bodycamUpdate(dt);
   nadeUpdate(dt); blastUpdate(dt);
   if (S.crate) { crateShown += (S.crate.dist - crateShown) * Math.min(1, dt * 6); crateMesh.position.copy(crateDir).multiplyScalar(crateShown); crateMesh.rotation.y += dt * 1.2; crateMesh.rotation.x = Math.sin(t * 1.5) * 0.15; crateGlow.material.opacity = 0.28 + Math.sin(t * 4) * 0.1; }
   gear.update(gearOn && live && S.lm && S.phase !== 'hide' ? S.lm.map(toScreen) : null, dt);
@@ -865,8 +942,9 @@ function frame() {
   // nişangah
   const g = 5 + spreadPx(), c = $('cross').children;
   c[1].style.left = (-g - 9) + 'px'; c[2].style.left = g + 'px'; c[3].style.top = (-g - 9) + 'px'; c[4].style.top = g + 'px';
-  $('cross').style.opacity = scoped ? 0 : S.reloading || !canShoot() ? 0.3 : 1;
-  const onTarget = live && !S.dead && !S.reloading && canShoot() && (S.net ? S.eAlive : now > S.enemyDownUntil) && !!hitTest({ x: innerWidth / 2, y: innerHeight / 2 });
+  $('cross').style.opacity = scoped || lowT > 0.6 ? 0 : S.reloading || !canShoot() ? 0.3 : 1;
+  $('cross').style.transform = `translate(${aim.x.toFixed(1)}px,${aim.y.toFixed(1)}px) rotate(${(-aim.roll * 57.3).toFixed(1)}deg)`;
+  const onTarget = live && !S.dead && !S.reloading && canShoot() && (S.net ? S.eAlive : now > S.enemyDownUntil) && !!hitTest({ x: innerWidth / 2 + aim.x, y: innerHeight / 2 + aim.y });
   $('cross').classList.toggle('tg', onTarget);            // hedefin üstündeyken nişangah kırmızı
   const ring = $('relRing'); ring.style.opacity = S.reloading ? 1 : 0;
   if (S.reloading) $('relArc').style.strokeDashoffset = 175.9 * (1 - clamp((now - S.relStart) / S.relDur, 0, 1));
@@ -1002,14 +1080,14 @@ let setFrom = 'start';
 function applySettings() {
   if (OUT) OUT.gain.value = P.vol ?? 1; document.body.classList.toggle('lefty', !!P.lefty);
   $('volInp').value = Math.round((P.vol ?? 1) * 100); $('volVal').textContent = '%' + $('volInp').value;
-  for (const [id, on] of [['vibSeg', P.vib !== false], ['leanSeg', P.lean !== false], ['handSeg', !P.lefty]]) [...$(id).children].forEach((b, i) => b.classList.toggle('on', (i === 0) === on));
+  for (const [id, on] of [['vibSeg', P.vib !== false], ['leanSeg', P.lean !== false], ['camSeg', P.bodycam !== false], ['handSeg', !P.lefty]]) [...$(id).children].forEach((b, i) => b.classList.toggle('on', (i === 0) === on));
 }
 function openSettings(from) { setFrom = from; $(from).hidden = true; $('settings').hidden = false; applySettings(); }
 $('setBtn').addEventListener('click', () => openSettings('start')); $('setBtn2').addEventListener('click', () => openSettings('pause'));
 $('setBack').addEventListener('click', () => { $('settings').hidden = true; $(setFrom).hidden = false; });
 $('volInp').addEventListener('input', e => { P.vol = e.target.value / 100; saveP(); applySettings(); });
 $('volInp').addEventListener('change', () => { initAudio().then(() => sfx.shot('pistol')); });
-for (const [id, key, first] of [['vibSeg', 'vib', true], ['leanSeg', 'lean', true], ['handSeg', 'lefty', false]]) [...$(id).children].forEach((b, i) => b.addEventListener('click', () => { P[key] = i === 0 ? first : !first; saveP(); applySettings(); if (key === 'vib') buzz(2); }));
+for (const [id, key, first] of [['vibSeg', 'vib', true], ['leanSeg', 'lean', true], ['camSeg', 'bodycam', true], ['handSeg', 'lefty', false]]) [...$(id).children].forEach((b, i) => b.addEventListener('click', () => { P[key] = i === 0 ? first : !first; saveP(); applySettings(); if (key === 'vib') buzz(2); }));
 applySettings();
 $('armoryBack').addEventListener('click', () => { $('armory').hidden = true; $('start').hidden = false; });
 /* ilk açılışta güvenlik uyarısı */
@@ -1023,4 +1101,4 @@ Promise.all([gunReady, poseReady, sndReady, droneReady]).then(() => {
 }).catch(e => { $('startMsg').textContent = 'Yükleme hatası: ' + (e?.message || e); $('soloBtn').textContent = 'HATA'; });
 
 ui(); frame();
-if (DEBUG) Object.assign(window, { __S: S, __ADS: ADS, __zones: bodyZones, __hit: hitTest, __fire: fire, __net: net, __swap: swapWeapon, __spawnCrate: spawnCrate, __crate: crateScreen, __step: onStep, __range: startRange, __drones: drones, __scr: scr, __nade: throwNade, __rigs: rigs, __GUNS: GUNS, __showRig: showRig, __blasts: blasts, __nadeMesh: nadeMesh, __P: P, __skin: applySkin, __finish: finish, __PORT: PORT });
+if (DEBUG) Object.assign(window, { __devQ: devQ, __gyro: v => { gyro = v; }, __aim: aim, __S: S, __ADS: ADS, __zones: bodyZones, __hit: hitTest, __fire: fire, __net: net, __swap: swapWeapon, __spawnCrate: spawnCrate, __crate: crateScreen, __step: onStep, __range: startRange, __drones: drones, __scr: scr, __nade: throwNade, __rigs: rigs, __GUNS: GUNS, __showRig: showRig, __blasts: blasts, __nadeMesh: nadeMesh, __P: P, __skin: applySkin, __finish: finish, __PORT: PORT });

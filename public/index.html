@@ -98,6 +98,10 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;overscroll-behavi
 @media (prefers-reduced-motion:reduce){#stage.shk{animation:none}}
 /* ölüm kamerası */
 #cam,#gl{transition:filter .25s,transform .25s}
+/* vücut kamerası: sinematik renk, dönerken bulanıklık, kenar kararması ve gren (#bcam) */
+#bcam{position:absolute;inset:0;pointer-events:none;background-size:cover,96px 96px}
+#stage.bc #cam{filter:saturate(.78) contrast(1.1) sepia(.14) brightness(.96) blur(var(--bcblur,0px));transition:transform .25s}
+#stage.bc #gl{filter:saturate(.85) contrast(1.06) sepia(.1) blur(calc(var(--bcblur,0px) * .6));transition:transform .25s}
 #stage.dying #cam,#stage.dying #gl{filter:grayscale(1) contrast(1.15) brightness(.6);transform:rotate(-9deg) scale(1.2) translateY(5%);transition:filter 1.2s ease-out,transform 1.3s cubic-bezier(.3,.1,.2,1)}
 /* maç sonu özeti */
 #sum{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:560px}
@@ -193,6 +197,7 @@ body.lefty #swapBtn{right:auto;left:max(34px,calc(env(safe-area-inset-left) + 20
 <div id="stage">
   <video id="cam" playsinline muted autoplay></video>
   <canvas id="gl"></canvas>
+  <div id="bcam"></div>
   <canvas id="dbg"></canvas>
 </div>
 
@@ -252,6 +257,7 @@ body.lefty #swapBtn{right:auto;left:max(34px,calc(env(safe-area-inset-left) + 20
   <div class="setr"><span>SES</span><input id="volInp" type="range" min="0" max="100" step="5" value="100"><b id="volVal">%100</b></div>
   <div class="setr"><span>TİTREŞİM</span><div class="seg" id="vibSeg"><button>AÇIK</button><button>KAPALI</button></div></div>
   <div class="setr"><span>YANA YATMA</span><div class="seg" id="leanSeg"><button>AÇIK</button><button>KAPALI</button></div></div>
+  <div class="setr"><span>VÜCUT KAMERASI</span><div class="seg" id="camSeg"><button>AÇIK</button><button>KAPALI</button></div></div>
   <div class="setr"><span>ATEŞ TUŞU</span><div class="seg" id="handSeg"><button>SAĞDA</button><button>SOLDA</button></div></div>
   <button id="setBack" class="go sm">TAMAM</button>
 </div>
