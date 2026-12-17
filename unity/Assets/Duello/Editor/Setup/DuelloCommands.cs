@@ -1,0 +1,59 @@
+// Editörü dışarıdan yönetmek için: proje kökündeki Cmd/duello.cmd dosyasına bir komut yazılır
+// (setup, apk, aab, ios, play, stop, refresh), editör çalıştırır ve sonucu Cmd/duello.out dosyasına yazar.
+// Ayrıca ilk açılışta proje ayarlarını bir kez kendiliğinden yapar.
+using System;
+using System.IO;
+using UnityEditor;
+using UnityEngine;
+
+namespace Duello.EditorTools
+{
+    [InitializeOnLoad]
+    public static class DuelloCommands
+    {
+        const string CmdFile = "Cmd/duello.cmd", OutFile = "Cmd/duello.out", Done = "ProjectSettings/DuelloSetupDone.txt";
+        static double s_Next;
+
+        static DuelloCommands()
+        {
+            Directory.CreateDirectory("Cmd");
+            EditorApplication.update += Poll;
+            EditorApplication.delayCall += () =>
+            {
+                if (File.Exists(Done)) return;
+                DuelloSetup.Setup();
+                File.WriteAllText(Done, DateTime.Now.ToString("s"));
+            };
+        }
+
+        static void Poll()
+        {
+            if (EditorApplication.timeSinceStartup < s_Next) return;
+            s_Next = EditorApplication.timeSinceStartup + 1.0;
+            if (!File.Exists(CmdFile)) return;
+            var cmd = File.ReadAllText(CmdFile).Trim().ToLowerInvariant();
+            File.Delete(CmdFile);
+            if (cmd.Length == 0) return;
+            Out($"başladı: {cmd}");
+            try
+            {
+                switch (cmd)
+                {
+                    case "setup": DuelloSetup.Setup(); break;
+                    case "apk": DuelloSetup.BuildApk(); break;
+                    case "aab": DuelloSetup.BuildAab(); break;
+                    case "ios": DuelloSetup.BuildIos(); break;
+                    case "play": EditorApplication.EnterPlaymode(); break;
+                    case "stop": EditorApplication.ExitPlaymode(); break;
+                    case "refresh": AssetDatabase.Refresh(); break;
+                    case "scene": UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/Duello/Main.unity"); break;
+                    default: Out("bilinmeyen komut: " + cmd); return;
+                }
+                Out($"bitti: {cmd}");
+            }
+            catch (Exception e) { Out($"hata: {cmd}: {e}"); Debug.LogException(e); }
+        }
+
+        static void Out(string s) => File.AppendAllText(OutFile, $"[{DateTime.Now:HH:mm:ss}] {s}\n");
+    }
+}
