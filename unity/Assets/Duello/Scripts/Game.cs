@@ -51,6 +51,7 @@ namespace Duello
 
         void Awake()
         {
+            Application.logMessageReceived += OnLog;
             Application.targetFrameRate = 60;
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
             m_Ar = gameObject.AddComponent<ArRig>(); m_Ar.Build();
@@ -134,6 +135,8 @@ namespace Duello
             Economy.Changed += () => { RenderGold(); m_Gun.ApplySkins(); };
         }
         bool m_ReadyFlag; float m_EnterT;
+        static string s_LastErr = "";
+        static void OnLog(string msg, string st, LogType t) { if (t == LogType.Exception || t == LogType.Error || (t == LogType.Warning && msg.Contains("XR"))) s_LastErr = (msg.Length > 140 ? msg.Substring(0, 140) : msg); }
 
         // ---------- mağaza ----------
         int m_ShopGun; string m_ShopSkin = "std";
@@ -506,7 +509,7 @@ namespace Duello
             {
                 var bg = m_Ar.Background; var mat = bg ? bg.material : null;
                 var bgTxt = m_Ar.Feed ? $"özel çizici {m_Ar.Feed.Frames}" : $"{(bg && bg.enabled ? "açık" : "kapalı")} {(mat ? mat.shader.name : "-")} {(mat && mat.shader.isSupported ? "" : "DESTEKSİZ")}";
-                m_Ui.SetInfo.text = $"AR {UnityEngine.XR.ARFoundation.ARSession.state} · {UnityEngine.XR.ARFoundation.ARSession.notTrackingReason} · kare {m_Ar.Frames} · arka plan {bgTxt} · v{Application.version}";
+                m_Ui.SetInfo.text = $"AR {UnityEngine.XR.ARFoundation.ARSession.state} · {UnityEngine.XR.ARFoundation.ARSession.notTrackingReason} · kare {m_Ar.Frames} · arka plan {bgTxt} · v{Application.version}" + (s_LastErr.Length > 0 ? "\nSon hata: " + s_LastErr : "");
             }
             if (!m_Running || m_Paused) return;
             var w = W;
@@ -559,7 +562,7 @@ namespace Duello
             }
             // kamera görüntüsü gelmiyorsa nedenini göster (AR oturumu durumu)
             bool noFeed = m_Ar.Frames == 0 && Time.unscaledTime - m_EnterT > 3f;
-            if (noFeed) u.ScanHint.text = $"Kamera görüntüsü gelmiyor · AR: {UnityEngine.XR.ARFoundation.ARSession.state} · {UnityEngine.XR.ARFoundation.ARSession.notTrackingReason}";
+            if (noFeed) u.ScanHint.text = $"Kamera görüntüsü gelmiyor · AR: {UnityEngine.XR.ARFoundation.ARSession.state} · {UnityEngine.XR.ARFoundation.ARSession.notTrackingReason}" + (s_LastErr.Length > 0 ? "\n" + s_LastErr : "");
             else if (u.ScanHint.text.StartsWith("Kamera")) u.ScanHint.text = "Telefonu yavaşça gezdir, zemini tarıyorum…";
             u.ScanHint.gameObject.SetActive(noFeed || ((m_Mode == Mode.Range || m_Crate) && !m_Ar.HasFloor));
             // nişangâh: dağılma kadar açılır

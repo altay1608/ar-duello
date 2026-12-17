@@ -410,7 +410,7 @@ namespace Duello
             Land(Occl, C, new Vector2(330, -10), new Vector2(600, 100));
             Land(SetBack, C, new Vector2(0, -200));
             SetInfo = Txt("Info", Settings, "", 22, Dim, TextAnchor.MiddleCenter, FontStyle.Normal); Place(SetInfo.rectTransform, C, new Vector2(0, -620), new Vector2(1000, 90));
-            Land(SetInfo, C, new Vector2(0, -330), new Vector2(1600, 70));
+            Land(SetInfo, C, new Vector2(0, -330), new Vector2(1700, 100));
         }
 
         static Slider MakeSlider(Transform p, Vector2 a, Vector2 pos, Vector2 size)
