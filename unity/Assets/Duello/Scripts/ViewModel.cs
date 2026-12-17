@@ -26,6 +26,8 @@ namespace Duello
         public float Swap;          // 1 → 0 silah değişimi
         public bool Hidden;         // dürbün açıkken
         Quaternion m_PrevRot; Vector2 m_Sway;
+        // eğim ataleti (yaylı): konum ve açı gecikmesi, yürüme sallantısı
+        Vector3 m_SwP, m_SwPV, m_SwR, m_SwRV, m_PrevPos; float m_Speed, m_BobPh;
         public float BaseFov { get; private set; } = 50f;
 
         public void Init(Camera arCam, Camera viewCam)
@@ -36,7 +38,7 @@ namespace Duello
             SetLayer(m_Pivot.gameObject);
             m_FlashMat = new Material(Shader.Find("Legacy Shaders/Particles/Additive")) { mainTexture = FlashTexture() };
             foreach (var w in Weapons.All) Load(w);
-            m_PrevRot = m_Cam.rotation;
+            m_PrevRot = m_Cam.rotation; m_PrevPos = m_Cam.position;
         }
 
         void Load(WeaponDef w)
@@ -166,12 +168,28 @@ namespace Duello
                 if (r.Graph.IsValid() && r.Playing != 0 && t >= r.Until) { Play(r, 0, 1); r.Playing = 0; }
             if (m_FlashT > 0) { m_FlashT -= dt; if (m_FlashT <= 0) m_Cur.Flash.gameObject.SetActive(false); else m_Cur.Flash.rotation = Quaternion.LookRotation(m_View.transform.forward, m_View.transform.up) * Quaternion.Euler(0, 0, m_Cur.Flash.localEulerAngles.z); }
 
-            // telefonu çevirince silah hafif geriden gelir
+            // telefonu çevirince/eğince silah geriden gelir, döndüğün yöne yatar, sonra yerine oturur (yay)
             var dq = Quaternion.Inverse(m_PrevRot) * m_Cam.rotation; m_PrevRot = m_Cam.rotation;
             dq.ToAngleAxis(out var ang, out var axis); if (ang > 180) ang -= 360;
-            var rate = axis * (ang * Mathf.Deg2Rad);
-            m_Sway.x += (Mathf.Clamp(-rate.y * 0.9f, -0.02f, 0.02f) - m_Sway.x) * Mathf.Min(1, dt * 7);
-            m_Sway.y += (Mathf.Clamp(rate.x * 0.9f, -0.02f, 0.02f) - m_Sway.y) * Mathf.Min(1, dt * 7);
+            if (float.IsNaN(axis.x) || float.IsInfinity(axis.x)) { axis = Vector3.zero; ang = 0; }
+            var av = axis * (ang * Mathf.Deg2Rad / Mathf.Max(dt, 0.001f));   // rad/sn, kameraya göre: x eğme(pitch), y dönme(yaw), z yatırma(roll)
+            float hold = 1 - Ads * 0.7f;
+            var tP = new Vector3(Mathf.Clamp(-av.y * 0.010f, -0.03f, 0.03f), Mathf.Clamp(av.x * 0.010f, -0.025f, 0.025f), 0) * hold;
+            var tR = new Vector3(
+                Mathf.Clamp(av.x * 2.2f, -6f, 6f),                         // yukarı bakınca namlu biraz geride kalır
+                Mathf.Clamp(-av.y * 2.6f, -7f, 7f),                        // yana dönünce namlu geride kalır
+                Mathf.Clamp(av.y * 4.5f - av.z * 3.5f, -10f, 10f)) * hold;  // dönüş yönüne yatar, telefon yatınca ters yatıp toparlanır
+            Spring(ref m_SwP, ref m_SwPV, tP, 140f, 15f, dt);
+            Spring(ref m_SwR, ref m_SwRV, tR, 140f, 15f, dt);
+            m_Sway = new Vector2(m_SwP.x, m_SwP.y);
+
+            // yürürken silah hafif sallanır (AR'da gerçek adımlar)
+            var mv = m_Cam.position - m_PrevPos; m_PrevPos = m_Cam.position; mv.y = 0;
+            m_Speed = Mathf.Lerp(m_Speed, Mathf.Min(2f, mv.magnitude / Mathf.Max(dt, 0.001f)), Mathf.Min(1, dt * 5));
+            m_BobPh += dt * (4f + m_Speed * 5f);
+            float bob = Mathf.Clamp01(m_Speed / 1.2f) * hold;
+            m_Sway.x += Mathf.Sin(m_BobPh) * 0.006f * bob;
+            m_Sway.y += -Mathf.Abs(Mathf.Cos(m_BobPh)) * 0.005f * bob;
 
             float asp = (float)Screen.width / Mathf.Max(1, Screen.height);
             BaseFov = asp >= 1 ? 50f : 2f * Mathf.Rad2Deg * Mathf.Atan(Mathf.Tan(25f * Mathf.Deg2Rad) * Mathf.Min(1.9f, 1.15f / asp));
@@ -184,8 +202,15 @@ namespace Duello
                 w.AdsOff.x * Ads + po.x * pf + Mathf.Sin(t * 1.3f) * 0.0015f * idle + m_Sway.x,
                 w.AdsOff.y * Ads + po.y * pf + Mathf.Sin(t * 2.1f) * 0.0012f * idle + m_Sway.y - dip,
                 w.AdsOff.z * Ads + po.z * pf - Kick * 0.012f * (1 - Ads * 0.5f));
-            m_Pivot.localRotation = Quaternion.Euler(-(Kick * 0.035f * (1 - Ads * 0.5f) + dip * 3) * Mathf.Rad2Deg, m_Sway.x * 2 * Mathf.Rad2Deg, 0);
+            m_Pivot.localRotation = Quaternion.Euler(-(Kick * 0.035f * (1 - Ads * 0.5f) + dip * 3) * Mathf.Rad2Deg + m_SwR.x, m_SwR.y, m_SwR.z + Mathf.Sin(m_BobPh * 0.5f) * 1.2f * bob);
             m_Pivot.gameObject.SetActive(!Hidden);
+        }
+
+        static void Spring(ref Vector3 x, ref Vector3 v, Vector3 target, float k, float c, float dt)
+        {
+            dt = Mathf.Min(dt, 0.05f);
+            v += ((target - x) * k - v * c) * dt;
+            x += v * dt;
         }
 
         static Texture2D FlashTexture()
