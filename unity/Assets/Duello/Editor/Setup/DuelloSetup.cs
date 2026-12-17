@@ -88,9 +88,27 @@ namespace Duello.EditorTools
             {
                 var path = AssetDatabase.GUIDToAssetPath(guid);
                 if (!path.EndsWith(".glb")) continue;
-                if (AssetDatabase.LoadAssetAtPath<GameObject>(path) != null) continue;
+                if (AssetDatabase.LoadAssetAtPath<GameObject>(path) != null) { Debug.Log($"[Duello] model hazır: {path}"); continue; }
                 AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
                 Debug.Log($"[Duello] yeniden içe aktarıldı: {path} → {(AssetDatabase.LoadAssetAtPath<GameObject>(path) != null ? "model" : "HÂLÂ MODEL DEĞİL")}");
+                LogImportReport(path);
+            }
+        }
+
+        /// <summary>glTFast içe aktarma raporunu (hata nedenleri) log'a yazar.</summary>
+        static void LogImportReport(string path)
+        {
+            var imp = AssetImporter.GetAtPath(path);
+            if (imp == null) return;
+            var f = imp.GetType().GetField("reportItems", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+            if (f == null || !(f.GetValue(imp) is System.Collections.IEnumerable items)) return;
+            foreach (var it in items)
+            {
+                var t = it.GetType();
+                var type = t.GetProperty("Type")?.GetValue(it);
+                var code = t.GetProperty("Code")?.GetValue(it);
+                var msgs = t.GetProperty("Messages")?.GetValue(it) as string[];
+                Debug.Log($"[Duello] {System.IO.Path.GetFileName(path)} rapor: {type} {code} {(msgs != null ? string.Join(" | ", msgs) : "")}");
             }
         }
 
