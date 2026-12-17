@@ -139,11 +139,11 @@ namespace Duello.EditorTools
                 if (n > 0) PlayerSettings.SetIcons(target, Enumerable.Repeat(icon, n).ToArray(), kind);
             }
             // Android: uyarlanabilir ikon (arka plan degrade + nişangah ön plan); Unity 6.7 eski tipleri bundan üretir
-            var bg = LoadIcon("Assets/Duello/Icon/icon_bg.png"); var fg = LoadIcon("Assets/Duello/Icon/icon_fg.png");
-            if (bg != null && fg != null)
+            var bg = LoadIcon("Assets/Duello/Icon/icon_bg.png"); var fg = LoadIcon("Assets/Duello/Icon/icon_fg.png"); var mono = LoadIcon("Assets/Duello/Icon/icon_mono.png");
+            if (bg != null && fg != null && mono != null)
             {
                 var ad = PlayerSettings.GetPlatformIcons(NamedBuildTarget.Android, UnityEditor.Android.AndroidPlatformIconKind.Adaptive);
-                foreach (var i in ad) i.SetTextures(bg, fg);
+                foreach (var i in ad) { if (i.maxLayerCount >= 3) i.SetTextures(bg, fg, mono); else i.SetTextures(bg, fg); }   // arka plan, ön plan, tek renk (Android 13 temalı ikon)
                 PlayerSettings.SetPlatformIcons(NamedBuildTarget.Android, UnityEditor.Android.AndroidPlatformIconKind.Adaptive, ad);
             }
             AssetDatabase.SaveAssets();
