@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/three/loaders/GLTFLoader.js';
 import { RoomEnvironment } from '../vendor/three/environments/RoomEnvironment.js';
+import { createMenu } from './menu3d.js';
 import { createGear } from './gear.js';
 
 const $ = id => document.getElementById(id);
@@ -226,6 +227,9 @@ function showRig(k) {                                    // elde görünen silah
   act.draw?.reset().play();
 }
 const gunReady = loadRig('ak').then(() => showRig('ak'));
+/* 3B başlangıç menüsü (oyun dışındayken arkada) */
+const menu3d = createMenu({ renderer, env: scene.environment, getRig: k => rigs[k], getDrone: () => droneProto, onWeapon: n => { const e = $('menuGun'); if (e) e.innerHTML = '<small>SİLAH</small>' + n; } });
+const menuOn = () => !S.running && $('armory').hidden && $('hud').hidden;
 for (const k of ['pistol', 'shotgun', 'sniper']) loadRig(k).catch(e => console.warn('silah modeli yüklenemedi', k, e));
 
 /* kovanlar */
@@ -937,7 +941,7 @@ function frame() {
   if (S.crate) { crateShown += (S.crate.dist - crateShown) * Math.min(1, dt * 6); crateMesh.position.copy(crateDir).multiplyScalar(crateShown); crateMesh.rotation.y += dt * 1.2; crateMesh.rotation.x = Math.sin(t * 1.5) * 0.15; crateGlow.material.opacity = 0.28 + Math.sin(t * 4) * 0.1; }
   gear.update(gearOn && live && S.lm && S.phase !== 'hide' ? S.lm.map(toScreen) : null, dt);
   mixer?.update(dt); fxUpdate(dt); sampleLight(now);
-  renderer.render(scene, camera);
+  if (menuOn()) { menu3d.update(dt, camera.aspect); renderer.render(menu3d.scene, menu3d.cam); } else renderer.render(scene, camera);
 
   // nişangah
   const g = 5 + spreadPx(), c = $('cross').children;
