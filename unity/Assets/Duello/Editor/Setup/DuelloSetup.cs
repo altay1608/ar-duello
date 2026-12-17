@@ -138,7 +138,33 @@ namespace Duello.EditorTools
                 var n = PlayerSettings.GetIconSizes(target, kind).Length;
                 if (n > 0) PlayerSettings.SetIcons(target, Enumerable.Repeat(icon, n).ToArray(), kind);
             }
+            // Android 8+: uyarlanabilir ikon (arka plan degrade + nişangah ön plan), yuvarlak ve eski tip ikon
+            var bg = LoadIcon("Assets/Duello/Icon/icon_bg.png"); var fg = LoadIcon("Assets/Duello/Icon/icon_fg.png");
+            if (bg != null && fg != null)
+            {
+                var ad = PlayerSettings.GetPlatformIcons(NamedBuildTarget.Android, UnityEditor.Android.AndroidPlatformIconKind.Adaptive);
+                foreach (var i in ad) i.SetTextures(bg, fg);
+                PlayerSettings.SetPlatformIcons(NamedBuildTarget.Android, UnityEditor.Android.AndroidPlatformIconKind.Adaptive, ad);
+            }
+            foreach (var k in new[] { UnityEditor.Android.AndroidPlatformIconKind.Round, UnityEditor.Android.AndroidPlatformIconKind.Legacy })
+            {
+                var arr = PlayerSettings.GetPlatformIcons(NamedBuildTarget.Android, k);
+                foreach (var i in arr) i.SetTexture(icon);
+                PlayerSettings.SetPlatformIcons(NamedBuildTarget.Android, k, arr);
+            }
+            AssetDatabase.SaveAssets();
             Debug.Log("[Duello] ikonlar ayarlandı");
+        }
+
+        static Texture2D LoadIcon(string path)
+        {
+            if (AssetImporter.GetAtPath(path) is TextureImporter ti && (ti.textureCompression != TextureImporterCompression.Uncompressed || ti.npotScale != TextureImporterNPOTScale.None))
+            {
+                ti.textureType = TextureImporterType.Default; ti.textureCompression = TextureImporterCompression.Uncompressed;
+                ti.npotScale = TextureImporterNPOTScale.None; ti.maxTextureSize = 2048; ti.mipmapEnabled = false; ti.alphaIsTransparency = true;
+                ti.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
         }
 
         static void AlwaysInclude(params string[] names)
