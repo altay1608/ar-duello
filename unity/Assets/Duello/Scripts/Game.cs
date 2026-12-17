@@ -1,0 +1,504 @@
+// Oyunun beyni: menü, modlar (antrenman, drone, 1'e 1), ateş, can, kutular, sunucu mesajları.
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace Duello
+{
+    public static class Boot
+    {
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Start()
+        {
+            if (Object.FindAnyObjectByType<Game>() != null) return;
+            var go = new GameObject("Duello"); go.AddComponent<Game>();
+        }
+    }
+
+    public static class Settings
+    {
+        public static float Volume { get => PlayerPrefs.GetFloat("vol", 1f); set => PlayerPrefs.SetFloat("vol", value); }
+        public static bool Vibrate { get => PlayerPrefs.GetInt("vib", 1) == 1; set => PlayerPrefs.SetInt("vib", value ? 1 : 0); }
+    }
+
+    public partial class Game : MonoBehaviour
+    {
+        public static class Settings { public static bool Vibrate => Duello.Settings.Vibrate; }
+
+        enum Mode { None, Solo, Range, Net }
+        static readonly string[] NetModes = { "timed", "onelife", "hunt" };
+        static readonly string[] Ranks = { "ACEMİ", "ER", "ONBAŞI", "ÇAVUŞ", "ASTSUBAY", "TEĞMEN", "YÜZBAŞI", "BİNBAŞI", "ALBAY", "GENERAL" };
+
+        ArRig m_Ar; PoseTracker m_Pose; ViewModel m_Gun; Drones m_Drones; Grenades m_Nades; Net m_Net; Ui m_Ui;
+        readonly BodyZones m_Body = new();
+
+        // oyun durumu
+        Mode m_Mode; bool m_Running, m_Paused, m_Dead;
+        string m_W = "ak"; readonly Dictionary<string, (int ammo, int mags)> m_Inv = new();
+        bool m_Reloading; float m_ReloadEnd; float m_LastShot; float m_Bloom; bool m_Firing, m_Aiming;
+        float m_Hp, m_MaxHp, m_EHp, m_EMax; int m_Kills, m_EKills, m_Shots, m_Hits, m_Heads, m_Streak, m_BestStreak, m_Score, m_Xp; float m_DmgOut, m_DmgIn, m_Best;
+        int m_Nade, m_Flash; float m_EnemyDownUntil, m_BotNext, m_StartTime, m_Blind;
+        string m_NetMode = "timed"; int m_Me; string m_Phase = "fight", m_Role; float m_Left; string m_Foe = "RAKİP"; bool m_EAlive = true; bool m_HasRoom;
+        Vector3 m_StartFwd; GameObject m_Crate; int m_CrateId; string m_CrateKind; float m_CrateNext;
+        float m_BannerT, m_ToastT, m_HitT, m_HurtA, m_WhiteA;
+        readonly List<string> m_Feed = new();
+        string m_SetFrom;
+
+        void Awake()
+        {
+            Application.targetFrameRate = 60;
+            Screen.sleepTimeout = SleepTimeout.NeverSleep;
+            m_Ar = gameObject.AddComponent<ArRig>(); m_Ar.Build();
+            gameObject.AddComponent<Sfx>(); Sfx.I.Volume = Duello.Settings.Volume;
+            gameObject.AddComponent<Fx>();
+            m_Pose = gameObject.AddComponent<PoseTracker>();
+            m_Gun = gameObject.AddComponent<ViewModel>();
+            m_Drones = gameObject.AddComponent<Drones>();
+            m_Nades = gameObject.AddComponent<Grenades>();
+            m_Net = gameObject.AddComponent<Net>();
+            m_Ui = Ui.Build(transform);
+        }
+
+        void Start()
+        {
+            m_Gun.Init(m_Ar.Cam, m_Ar.ViewCam);
+            m_Drones.Init(m_Ar); m_Nades.Init(m_Ar);
+            try { m_Pose.Init(m_Ar.Background); } catch (System.Exception e) { Debug.LogError("[Duello] vücut algılama başlatılamadı: " + e); }
+            m_Drones.OnPlayerHit = d => Hurt(d);
+            m_Drones.OnKilled = d => { m_Score += 100 * m_Drones.Wave; m_Kills++; AddXp(25); Toast("+" + (100 * m_Drones.Wave)); };
+            m_Nades.OnExplode = OnExplode;
+            m_Net.OnMessage += OnNet;
+            m_Net.OnClosed += e => { if (m_Mode == Mode.Net || m_HasRoom) { Finish("BAĞLANTI KOPTU", "Sunucuyla bağlantı kesildi.", false, false); m_HasRoom = false; } };
+            Wire();
+            ToMenu();
+        }
+
+        // ---------- arayüz bağlantıları ----------
+        void Wire()
+        {
+            var u = m_Ui;
+            u.Name.text = PlayerPrefs.GetString("name", "");
+            u.Solo.onClick.AddListener(StartSolo);
+            u.Range.onClick.AddListener(StartRange);
+            for (int i = 0; i < 3; i++) { var k = i; u.Modes[i].onClick.AddListener(() => SelectMode(k)); }
+            u.Create.onClick.AddListener(() => GoOnline(true));
+            u.Join.onClick.AddListener(() => GoOnline(false));
+            u.SetBtn.onClick.AddListener(() => OpenSettings(u.Menu));
+            u.PauseSet.onClick.AddListener(() => OpenSettings(u.Pause));
+            u.SetBack.onClick.AddListener(CloseSettings);
+            u.Ready.onClick.AddListener(() => { m_ReadyFlag = !m_ReadyFlag; m_Net.Send("ready", ("v", m_ReadyFlag)); });
+            u.Leave.onClick.AddListener(ToMenu);
+            u.Fire.Down = () => { m_Firing = true; TryFire(); };
+            u.Fire.Up = () => m_Firing = false;
+            u.Aim.Down = () => m_Aiming = true;
+            u.Aim.Up = () => m_Aiming = false;
+            u.Reload.onClick.AddListener(Reload);
+            u.Swap.onClick.AddListener(SwapWeapon);
+            u.Nade.onClick.AddListener(() => Throw(false));
+            u.Flash.onClick.AddListener(() => Throw(true));
+            u.PauseBtn.onClick.AddListener(() => SetPause(true));
+            u.Resume.onClick.AddListener(() => SetPause(false));
+            u.Quit.onClick.AddListener(ToMenu);
+            u.Again.onClick.AddListener(Again);
+            u.EndMenu.onClick.AddListener(ToMenu);
+            u.Volume.value = Duello.Settings.Volume;
+            u.Volume.onValueChanged.AddListener(v => { Duello.Settings.Volume = v; Sfx.I.Volume = v; });
+            u.Vibrate.isOn = Duello.Settings.Vibrate;
+            u.Vibrate.onValueChanged.AddListener(v => Duello.Settings.Vibrate = v);
+            SelectMode(0);
+        }
+        bool m_ReadyFlag;
+
+        void SelectMode(int k)
+        {
+            m_NetMode = NetModes[k];
+            for (int i = 0; i < 3; i++)
+            {
+                var img = m_Ui.Modes[i].GetComponent<UnityEngine.UI.Image>(); img.color = i == k ? Color.white : new Color(1, 1, 1, 0.08f);
+                m_Ui.Modes[i].GetComponentInChildren<UnityEngine.UI.Text>().color = i == k ? Color.black : Color.white;
+            }
+        }
+
+        void OpenSettings(RectTransform from) { m_SetFrom = from == m_Ui.Pause ? "pause" : "menu"; m_Ui.ShowOnly(m_Ui.Settings); }
+        void CloseSettings() { PlayerPrefs.Save(); m_Ui.ShowOnly(m_SetFrom == "pause" ? m_Ui.Pause : m_Ui.Menu); }
+
+        string MyName()
+        {
+            var n = m_Ui.Name.text.Trim(); if (n.Length == 0) n = "Oyuncu";
+            PlayerPrefs.SetString("name", m_Ui.Name.text.Trim()); return n;
+        }
+
+        // ---------- profil ----------
+        static int LevelOf(int xp) => Mathf.Min(99, 1 + Mathf.FloorToInt(Mathf.Sqrt(xp / 120f)));
+        static string RankOf(int lvl) => Ranks[Mathf.Clamp((lvl - 1) / 3, 0, Ranks.Length - 1)];
+        int ProfileXp { get => PlayerPrefs.GetInt("xp", 0); set => PlayerPrefs.SetInt("xp", value); }
+        void AddXp(int n) => m_Xp += n;
+        void RenderProfile()
+        {
+            var lvl = LevelOf(ProfileXp);
+            m_Ui.Profile.text = $"SEVİYE {lvl} · {RankOf(lvl)}   ·   {PlayerPrefs.GetInt("matches", 0)} maç · {PlayerPrefs.GetInt("wins", 0)} galibiyet · {PlayerPrefs.GetInt("kills", 0)} eleme";
+        }
+
+        // ---------- mod başlatma ----------
+        void ResetState()
+        {
+            m_Inv.Clear(); foreach (var w in Weapons.All) m_Inv[w.Key] = (w.Mag, w.Mags);
+            m_W = "ak"; m_Gun.Want("ak"); m_Gun.Swap = 1f;
+            m_Reloading = false; m_Firing = false; m_Aiming = false; m_Bloom = 0; m_Dead = false; m_Paused = false;
+            m_Kills = m_EKills = m_Shots = m_Hits = m_Heads = m_Streak = m_BestStreak = m_Score = m_Xp = 0; m_DmgOut = m_DmgIn = m_Best = 0;
+            m_Nade = 2; m_Flash = 2; m_EnemyDownUntil = 0; m_EAlive = true; m_Phase = "fight"; m_Role = null; m_Blind = 0;
+            m_StartFwd = m_Ar.Flat(m_Ar.Cam.transform.forward);
+            RemoveCrate(); m_CrateNext = Time.time + 15f; m_Drones.Clear(); m_Feed.Clear();
+            m_HurtA = m_WhiteA = 0;
+            m_StartTime = Time.time;
+        }
+
+        void StartSolo()
+        {
+            ResetState(); m_Mode = Mode.Solo; m_MaxHp = m_Hp = 300; m_EMax = m_EHp = 400; m_BotNext = Time.time + 3f;
+            EnterGame(); Banner("BAŞLA!", 1.2f);
+        }
+
+        void StartRange()
+        {
+            ResetState(); m_Mode = Mode.Range; m_MaxHp = m_Hp = 300;
+            foreach (var w in Weapons.All) m_Inv[w.Key] = (w.Mag, 5);
+            m_Nade = 4; m_Flash = 2;
+            EnterGame(); m_Drones.Begin(); Banner("DALGA 1", 1.5f);
+        }
+
+        async void GoOnline(bool create)
+        {
+            m_Ui.MenuMsg.color = Ui.Dim; m_Ui.MenuMsg.text = "Sunucuya bağlanıyor…";
+            if (!create && m_Ui.Code.text.Trim().Length != 4) { m_Ui.MenuMsg.color = Ui.Red; m_Ui.MenuMsg.text = "4 haneli oda kodunu yaz."; return; }
+            if (!await m_Net.Connect()) { m_Ui.MenuMsg.color = Ui.Red; m_Ui.MenuMsg.text = "Sunucuya bağlanılamadı. İnternetini kontrol et."; return; }
+            var lvl = LevelOf(ProfileXp);
+            if (create) m_Net.Send("create", ("mode", m_NetMode), ("name", MyName()), ("lvl", lvl));
+            else m_Net.Send("join", ("code", m_Ui.Code.text.Trim()), ("name", MyName()), ("lvl", lvl));
+        }
+
+        void EnterGame()
+        {
+            m_Ui.ShowOnly(null); m_Ui.Hud.gameObject.SetActive(true);
+            m_Running = true; m_Pose.Running = true;
+        }
+
+        void ToMenu()
+        {
+            if (m_HasRoom || m_Mode == Mode.Net) m_Net.Send("leave");
+            m_HasRoom = false; m_Mode = Mode.None; m_Running = false; m_Dead = false;
+            m_Drones.Clear(); RemoveCrate();
+            m_Ui.Hud.gameObject.SetActive(false); m_Ui.ShowOnly(m_Ui.Menu); m_Ui.MenuMsg.text = "";
+            m_Pose.Running = false; Time.timeScale = 1;
+            RenderProfile();
+        }
+
+        void Again()
+        {
+            if (m_Mode == Mode.Solo) StartSolo();
+            else if (m_Mode == Mode.Range) StartRange();
+            else if (m_Mode == Mode.Net && m_HasRoom) { m_Ui.ShowOnly(m_Ui.Lobby); m_Ui.Hud.gameObject.SetActive(false); m_ReadyFlag = true; m_Net.Send("ready", ("v", true)); }
+            else ToMenu();
+        }
+
+        void SetPause(bool p)
+        {
+            if (m_Mode == Mode.Net && p) { m_Ui.ShowOnly(m_Ui.Pause); return; }     // çevrim içi maç durmaz
+            m_Paused = p; Time.timeScale = p && m_Mode != Mode.Net ? 0 : 1;
+            m_Ui.ShowOnly(p ? m_Ui.Pause : null);
+        }
+
+        // ---------- silah ----------
+        WeaponDef W => Weapons.Get(m_W);
+        bool Alive => !m_Dead && m_Hp > 0;
+        bool CanShoot => !(m_Mode == Mode.Net && (m_Phase == "hide" || m_Role == "hider"));
+
+        float SpreadPx()
+        {
+            var w = W; bool ads = m_Gun.Ads > 0.5f;
+            return Mathf.Min(Screen.width, Screen.height) * ((ads ? w.Ads : w.Hip) + m_Bloom * (ads ? 0.3f : 1f));
+        }
+
+        void TryFire()
+        {
+            if (!m_Running || m_Paused || m_Reloading || !Alive || m_Gun.Swap > 0.05f || !CanShoot) return;
+            var w = W; var inv = m_Inv[m_W];
+            if (Time.time - m_LastShot < w.Interval) return;
+            if (inv.ammo <= 0) { m_LastShot = Time.time; Sfx.Play("bolt", 0.5f, 1.6f); if (inv.mags > 0) Reload(); return; }
+            m_LastShot = Time.time; m_Inv[m_W] = (inv.ammo - 1, inv.mags); m_Shots++;
+            m_Body.Build(m_Pose);
+            var c = new Vector2(Screen.width / 2f, Screen.height / 2f);
+            var hits = new List<string>(); Vector2 first = c; bool crateHit = false;
+            bool canHitPerson = m_Mode == Mode.Net ? m_EAlive : m_Mode == Mode.Solo && Time.time > m_EnemyDownUntil;
+            for (int i = 0; i < w.Pellets; i++)
+            {
+                var pt = c + Random.insideUnitCircle * SpreadPx();
+                if (i == 0) first = pt;
+                var ray = m_Ar.Cam.ScreenPointToRay(pt);
+                if (m_Crate && m_Crate.GetComponent<Collider>().Raycast(ray, out _, 20f)) crateHit = true;
+                if (m_Mode == Mode.Range)
+                {
+                    var d = m_Drones.Raycast(ray, out var hp);
+                    if (d != null) { m_Drones.Damage(d, w.Torso, hp); m_Hits++; HitMarker(false, false); }
+                    continue;
+                }
+                var z = canHitPerson ? m_Body.Test(pt) : Zone.None;
+                if (z != Zone.None) hits.Add(z == Zone.Head ? "head" : z == Zone.Torso ? "torso" : "limb");
+            }
+            m_Bloom = Mathf.Min(0.035f, m_Bloom + 0.006f * w.Kick);
+            Sfx.Shot(w); m_Gun.Fire(); Sfx.Vibrate(w.Kick > 2f);
+            var far = m_Ar.Cam.ScreenPointToRay(first).GetPoint(14f);
+            Fx.Tracer(m_Gun.Muzzle, far);
+            if (hits.Count > 0)
+            {
+                m_Hits++;
+                bool head = hits.Contains("head"); int total = hits.Sum(h => w.Dmg(h == "head" ? Zone.Head : h == "torso" ? Zone.Torso : Zone.Limb));
+                m_DmgOut += total; m_Best = Mathf.Max(m_Best, total); if (head) m_Heads++;
+                AddXp(head ? 15 : 5); HitMarker(head, false);
+                Sfx.Play("body_hit", 0.5f, head ? 1.3f : 1f);
+                if (m_Mode == Mode.Solo) { m_EHp -= total; if (m_EHp <= 0) BotDown(); }
+            }
+            if (m_Mode == Mode.Net) m_Net.Send(new Dictionary<string, object> { ["t"] = "shot", ["w"] = m_W, ["hits"] = hits });
+            if (crateHit) CollectCrate();
+            var after = m_Inv[m_W]; if (after.ammo == 0 && after.mags > 0) Invoke(nameof(Reload), 0.26f);
+        }
+
+        void Reload()
+        {
+            var w = W; var inv = m_Inv[m_W];
+            if (m_Reloading || !Alive || inv.ammo == w.Mag || inv.mags <= 0 || m_Gun.Swap > 0.05f) return;
+            m_Reloading = true; m_Firing = false; m_ReloadEnd = Time.time + w.Reload;
+            m_Gun.ReloadAnim(w.Reload);
+            Sfx.Play("reload_mag", 0.9f);
+            Invoke(nameof(RackSound), Mathf.Max(0.1f, w.Reload - 0.3f));
+        }
+        void RackSound() => Sfx.Play(m_W == "sniper" ? "bolt" : "rack", 0.9f);
+
+        void SwapWeapon()
+        {
+            if (m_Reloading || !Alive || m_Gun.Swap > 0.05f) return;
+            var i = System.Array.FindIndex(Weapons.All, x => x.Key == m_W);
+            m_W = Weapons.All[(i + 1) % Weapons.All.Length].Key; m_Gun.Want(m_W); m_Gun.Swap = 1f; m_Firing = false; m_Bloom = 0;
+            Sfx.Play("weapon_change", 0.8f); Toast(W.Name, 0.9f);
+        }
+
+        void Throw(bool flash)
+        {
+            if (!m_Running || m_Paused || !Alive || !CanShoot) return;
+            if (flash) { if (m_Flash <= 0) return; m_Flash--; } else { if (m_Nade <= 0) return; m_Nade--; }
+            m_Nades.Throw(flash);
+        }
+
+        void OnExplode(Vector3 p, float R, bool flash)
+        {
+            var cam = m_Ar.Cam;
+            var dist = Vector3.Distance(p, cam.transform.position);
+            if (flash)
+            {
+                // kendi flaşına bakarsan sen de kör olursun
+                var sp = cam.WorldToViewportPoint(p);
+                if (sp.z > 0 && sp.x > -0.1f && sp.x < 1.1f && sp.y > -0.1f && sp.y < 1.1f && dist < 8f) m_WhiteA = Mathf.Lerp(1f, 0.4f, dist / 8f);
+                if (m_Mode == Mode.Net) m_Net.Send("flash");
+                return;
+            }
+            if (dist < 1.4f) Hurt(Mathf.Lerp(60, 15, dist / 1.4f));
+            if (m_Mode == Mode.Range) { m_Drones.Explosion(p, R, 250); return; }
+            // insan rakip: patlamanın ekrandaki dairesi gövdeye değiyor mu
+            var s = cam.WorldToScreenPoint(p);
+            if (s.z <= 0) return;
+            var rPx = Mathf.Clamp(R / (Mathf.Max(0.5f, s.z) * 2f * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad)) * Screen.height, Mathf.Min(Screen.width, Screen.height) * 0.2f, Mathf.Min(Screen.width, Screen.height) * 0.55f);
+            m_Body.Build(m_Pose);
+            if (!m_Body.InCircle(s, rPx)) return;
+            HitMarker(true, false); m_DmgOut += Weapons.GrenadeDmg;
+            if (m_Mode == Mode.Solo) { m_EHp -= Weapons.GrenadeDmg; if (m_EHp <= 0) BotDown(); }
+            if (m_Mode == Mode.Net) m_Net.Send(new Dictionary<string, object> { ["t"] = "shot", ["w"] = "grenade", ["hits"] = new List<string> { "torso" } });
+        }
+
+        void Hurt(float d, bool penalty = false)
+        {
+            if (m_Mode != Mode.Net) { if (!Alive) return; m_Hp -= d; }
+            m_DmgIn += Mathf.Max(0, d);
+            m_HurtA = Mathf.Min(1f, 0.7f + d / 90f);
+            Sfx.Play("body_hit", 1f); Sfx.Vibrate(true);
+            m_Gun.Kick = Mathf.Min(2.6f, m_Gun.Kick + 1.6f);
+            if (penalty) Toast("KAÇIŞ CEZASI · KAMERAYI AÇIK TUT", 1.5f);
+            if (m_Mode != Mode.Net && m_Hp <= 0)
+            {
+                var acc = m_Shots > 0 ? Mathf.RoundToInt(100f * m_Hits / m_Shots) : 0;
+                Finish("VURULDUN", m_Mode == Mode.Range ? $"Dalga {m_Drones.Wave} · Skor {m_Score}" : $"Eleme: {m_Kills} · İsabet: %{acc}", false);
+            }
+        }
+
+        void BotDown()
+        {
+            m_Kills++; m_Streak++; AddXp(40); Feed("SEN > BOT");
+            foreach (var k in m_Inv.Keys.ToList()) { var v = m_Inv[k]; m_Inv[k] = (v.ammo, v.mags + 1); }
+            m_EnemyDownUntil = Time.time + 3f; Sfx.Play("enemy_destroy", 0.8f);
+            Banner(m_Streak >= 3 ? "SERİ x" + m_Streak : "ELEDİN", 1.4f); Toast("+1 ŞARJÖR", 2f); HitMarker(true, true);
+            Invoke(nameof(BotBack), 3f);
+        }
+        void BotBack() => m_EHp = m_EMax;
+
+        void BotTick()
+        {
+            if (m_Dead || Time.time < m_EnemyDownUntil) return;
+            if (!m_Pose.HasPose) { m_BotNext = Mathf.Max(m_BotNext, Time.time + 0.9f); return; }
+            if (Time.time < m_BotNext) return;
+            m_BotNext = Time.time + 1.3f + Random.value * 1.7f;
+            Sfx.Play("enemy_attack", 0.5f);
+            if (Random.value < 0.6f) Hurt(18 + Random.Range(0, 30));
+        }
+
+        // ---------- kutular: odada gerçek bir yere konur, yanına yürüyünce alınır ----------
+        void SpawnCrate(int id, string kind, float yaw, float pitch)
+        {
+            RemoveCrate();
+            m_CrateId = id; m_CrateKind = kind;
+            var dir = Quaternion.Euler(0, yaw, 0) * m_StartFwd;
+            var dist = Random.Range(1.8f, 3.2f);
+            var p = m_Ar.Cam.transform.position + dir * dist; p.y = m_Ar.FloorY + 0.25f;
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cube); go.name = "Crate";
+            go.transform.position = p; go.transform.localScale = Vector3.one * 0.3f;
+            var mat = new Material(Shader.Find("Unlit/Color")) { color = kind == "hp" ? new Color(0.25f, 0.85f, 0.35f) : new Color(1f, 0.8f, 0.2f) };
+            go.GetComponent<Renderer>().sharedMaterial = mat;
+            var cross = GameObject.CreatePrimitive(PrimitiveType.Cube); Destroy(cross.GetComponent<Collider>());
+            cross.transform.SetParent(go.transform, false); cross.transform.localScale = new Vector3(1.02f, 0.25f, 1.02f);
+            cross.GetComponent<Renderer>().sharedMaterial = new Material(Shader.Find("Unlit/Color")) { color = Color.white };
+            m_Crate = go;
+            Toast(kind == "hp" ? "CAN KUTUSU ÇIKTI · YANINA YÜRÜ" : "MERMİ KUTUSU ÇIKTI · YANINA YÜRÜ", 2.2f);
+            Sfx.Play("weapon_change", 0.6f, 0.8f);
+        }
+
+        void RemoveCrate() { if (m_Crate) Destroy(m_Crate); m_Crate = null; }
+
+        void CollectCrate()
+        {
+            if (!m_Crate) return;
+            if (m_Mode == Mode.Net) { m_Net.Send("pickup", ("id", m_CrateId)); return; }
+            Grant(m_CrateKind, true); RemoveCrate(); m_CrateNext = Time.time + 25f;
+        }
+
+        void Grant(string kind, bool mine)
+        {
+            if (!mine) { Toast(kind == "hp" ? "RAKİP CAN ALDI" : "RAKİP MERMİ ALDI", 1.4f); return; }
+            if (kind == "hp") { if (m_Mode != Mode.Net) m_Hp = Mathf.Min(m_MaxHp, m_Hp + 150); Toast("+150 CAN", 1.6f); }
+            else { foreach (var k in m_Inv.Keys.ToList()) { var v = m_Inv[k]; m_Inv[k] = (v.ammo, v.mags + 2); } m_Nade++; Toast("+2 ŞARJÖR · +1 BOMBA", 1.6f); }
+            Sfx.Play("shell_in", 1f); AddXp(10);
+        }
+
+        // ---------- bitiş ----------
+        void Finish(string title, string msg, bool won, bool counted = true)
+        {
+            m_Dead = true; m_Firing = false; m_Aiming = false; m_Running = false;
+            var acc = m_Shots > 0 ? Mathf.RoundToInt(100f * m_Hits / m_Shots) : 0;
+            m_Ui.EndTitle.text = title; m_Ui.EndMsg.text = msg;
+            string xpLine = "";
+            if (counted)
+            {
+                if (m_Mode == Mode.Net) AddXp(50 + (won ? 100 : 0));
+                var before = LevelOf(ProfileXp); ProfileXp += m_Xp;
+                PlayerPrefs.SetInt("matches", PlayerPrefs.GetInt("matches", 0) + 1);
+                if (won) PlayerPrefs.SetInt("wins", PlayerPrefs.GetInt("wins", 0) + 1);
+                PlayerPrefs.SetInt("kills", PlayerPrefs.GetInt("kills", 0) + m_Kills); PlayerPrefs.Save();
+                var after = LevelOf(ProfileXp);
+                xpLine = $"\n\n+{m_Xp} XP · SEVİYE {after} · {RankOf(after)}" + (after > before ? " · SEVİYE ATLADIN!" : "");
+            }
+            m_Ui.EndStats.text = $"ELEME  {m_Kills}     İSABET  %{acc}     KAFA  {m_Heads}\nVERİLEN HASAR  {Mathf.RoundToInt(m_DmgOut)}     ALINAN  {Mathf.RoundToInt(m_DmgIn)}\nEN İYİ ATIŞ  {Mathf.RoundToInt(m_Best)}     EN UZUN SERİ  {m_BestStreak}" + xpLine;
+            m_Ui.Again.GetComponentInChildren<UnityEngine.UI.Text>().text = m_Mode == Mode.Net ? "RÖVANŞ" : "TEKRAR OYNA";
+            m_Xp = 0; Time.timeScale = 1; m_Paused = false;
+            m_Ui.ShowOnly(m_Ui.End);
+        }
+
+        // ---------- kare döngüsü ----------
+        void Update()
+        {
+            float dt = Time.unscaledDeltaTime;
+            UpdateFx(dt);
+            if (!m_Running || m_Paused) return;
+            var w = W;
+            m_Gun.Ads = Mathf.MoveTowards(m_Gun.Ads, m_Aiming && !m_Reloading ? 1 : 0, dt * 6f);
+            m_Gun.Hidden = w.Scope && m_Gun.Ads > 0.6f;
+            m_Bloom = Mathf.Max(0, m_Bloom - dt * 0.05f);
+            if (m_Firing && w.Auto) TryFire();
+            if (m_Reloading && Time.time >= m_ReloadEnd) { m_Reloading = false; var inv = m_Inv[m_W]; m_Inv[m_W] = (w.Mag, inv.mags - 1); }
+            m_BestStreak = Mathf.Max(m_BestStreak, m_Streak);
+            if (m_Mode == Mode.Solo) BotTick();
+            if (m_Mode != Mode.Net && !m_Crate && Time.time > m_CrateNext) { m_CrateNext = Time.time + 25f; SpawnCrate(0, Random.value < 0.5f ? "hp" : "ammo", Random.Range(-80f, 80f), 0); }
+            if (m_Crate)
+            {
+                m_Crate.transform.Rotate(0, 70f * Time.deltaTime, 0, Space.World);
+                var a = m_Crate.transform.position; var b = m_Ar.Cam.transform.position; a.y = b.y = 0;
+                if (Vector3.Distance(a, b) < 0.75f) CollectCrate();
+            }
+            if (m_Mode == Mode.Net) m_Left = Mathf.Max(0, m_Left - Time.deltaTime);
+            RenderHud();
+        }
+
+        void UpdateFx(float dt)
+        {
+            m_HurtA = Mathf.Max(0, m_HurtA - dt * 1.2f);
+            m_WhiteA = Mathf.Max(0, m_WhiteA - dt * 0.45f);
+            m_Ui.Hurt.color = new Color(0.85f, 0, 0, m_HurtA);
+            m_Ui.White.color = new Color(1, 1, 1, m_WhiteA);
+            if (m_BannerT > 0) { m_BannerT -= dt; if (m_BannerT <= 0) m_Ui.Banner.text = ""; }
+            if (m_ToastT > 0) { m_ToastT -= dt; if (m_ToastT <= 0) m_Ui.Toast.text = ""; }
+            if (m_HitT > 0) { m_HitT -= dt; var c = m_Ui.HitMark.color; c.a = Mathf.Clamp01(m_HitT / 0.25f); m_Ui.HitMark.color = c; }
+        }
+
+        void RenderHud()
+        {
+            var u = m_Ui; var w = W; var inv = m_Inv[m_W];
+            u.Ammo.text = m_Reloading ? "···" : $"{inv.ammo}<size=34> / {inv.mags * w.Mag}</size>";
+            u.Ammo.supportRichText = true;
+            u.WName.text = w.Name;
+            u.HpFill.rectTransform.anchorMax = new Vector2(1, Mathf.Clamp01(m_Hp / Mathf.Max(1, m_MaxHp)));
+            u.HpFill.color = m_Hp / Mathf.Max(1, m_MaxHp) < 0.3f ? Ui.Red : Color.white;
+            u.HpText.text = Mathf.Max(0, Mathf.RoundToInt(m_Hp)).ToString();
+            u.NadeTxt.text = $"BOMBA\n{m_Nade}"; u.FlashTxt.text = $"FLAŞ\n{m_Flash}";
+            switch (m_Mode)
+            {
+                case Mode.Solo: u.Score.text = $"BOT {Mathf.Max(0, Mathf.RoundToInt(m_EHp))}  ·  ELEME {m_Kills}"; u.Timer.text = ""; break;
+                case Mode.Range: u.Score.text = $"DALGA {m_Drones.Wave}  ·  SKOR {m_Score}  ·  KALAN {m_Drones.List.Count}"; u.Timer.text = ""; break;
+                case Mode.Net:
+                    u.Score.text = $"SEN {m_Kills} - {m_EKills} {m_Foe.ToUpperInvariant()}  ·  RAKİP CAN {Mathf.RoundToInt(m_EHp)}";
+                    var s = Mathf.CeilToInt(m_Left); u.Timer.text = (m_Phase == "hide" ? (m_Role == "hider" ? "SAKLAN " : "BEKLE ") : "") + $"{s / 60}:{s % 60:00}"; break;
+            }
+            u.ScanHint.gameObject.SetActive((m_Mode == Mode.Range || m_Crate) && !m_Ar.HasFloor);
+            // nişangâh: dağılma kadar açılır
+            var spread = SpreadPx() / Mathf.Max(1, Screen.height) * 1920f;
+            for (int i = 0; i < 4; i++)
+            {
+                var b = (RectTransform)u.Cross.GetChild(i);
+                var g = 18 + spread * 0.7f;
+                b.anchoredPosition = i == 0 ? new Vector2(0, g) : i == 1 ? new Vector2(0, -g) : i == 2 ? new Vector2(g, 0) : new Vector2(-g, 0);
+            }
+            u.Cross.gameObject.SetActive(!(w.Scope && m_Gun.Ads > 0.6f));
+            var sc = u.Scope.color; sc.a = w.Scope ? Mathf.Clamp01((m_Gun.Ads - 0.6f) / 0.25f) : 0; u.Scope.color = sc;
+            // tehdit oku: ateş etmeye hazırlanan drone ekran dışındaysa
+            var th = m_Mode == Mode.Range ? m_Drones.Charging() : null;
+            var tc = u.Threat.color; tc.a = 0;
+            if (th != null)
+            {
+                var vp = m_Ar.Cam.WorldToViewportPoint(th.Go.transform.position);
+                bool off = vp.z < 0 || vp.x < 0 || vp.x > 1;
+                if (off) { var right = vp.z < 0 ? vp.x < 0.5f : vp.x > 0.5f; u.Threat.rectTransform.anchorMin = u.Threat.rectTransform.anchorMax = new Vector2(right ? 0.96f : 0.04f, 0.5f); u.Threat.rectTransform.anchoredPosition = Vector2.zero; tc.a = Mathf.PingPong(Time.time * 4, 1); }
+            }
+            u.Threat.color = tc;
+        }
+
+        void Banner(string t, float s) { m_Ui.Banner.text = t; m_BannerT = s; }
+        void Toast(string t, float s = 1.4f) { m_Ui.Toast.text = t; m_ToastT = s; }
+        void Feed(string t) { m_Feed.Insert(0, t); if (m_Feed.Count > 4) m_Feed.RemoveAt(4); m_Ui.Feed.text = string.Join("\n", m_Feed); }
+        void HitMarker(bool head, bool kill)
+        {
+            m_HitT = 0.25f; m_Ui.HitMark.color = kill ? Ui.Red : head ? Ui.Accent : Color.white;
+            m_Ui.HitMark.rectTransform.sizeDelta = Vector2.one * (kill ? 90 : head ? 75 : 60);
+        }
+
+        void OnApplicationPause(bool p)
+        {
+            if (m_Mode == Mode.Net) m_Net.Send("away", ("v", p));
+            else if (p && m_Running && !m_Paused) SetPause(true);
+        }
+    }
+}

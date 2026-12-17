@@ -1,0 +1,323 @@
+// Arayüz kodla kurulur (uGUI). Web sürümüyle aynı düzen: sade, büyük dokunma alanları, Türkçe.
+using System;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.UI;
+
+namespace Duello
+{
+    public class HoldButton : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
+    {
+        public Action Down, Up; public bool Held;
+        public void OnPointerDown(PointerEventData e) { Held = true; Down?.Invoke(); }
+        public void OnPointerUp(PointerEventData e) { if (!Held) return; Held = false; Up?.Invoke(); }
+        public void OnPointerExit(PointerEventData e) { }
+    }
+
+    public class Ui
+    {
+        public static Font F;
+        public static readonly Color Accent = new(1f, 0.83f, 0.25f), Red = new(1f, 0.25f, 0.2f), Dim = new(1, 1, 1, 0.55f), Panel = new(0, 0, 0, 0.55f);
+
+        public RectTransform Root, Menu, Lobby, Hud, Pause, End, Settings;
+        // menü
+        public InputField Name, Code; public Text MenuMsg, Profile; public Button Solo, Range, Create, Join, SetBtn; public Button[] Modes = new Button[3];
+        // lobi
+        public Text LobbyCode, LobbyPlayers, LobbyMsg; public Button Ready, Leave;
+        // oyun
+        public Text Ammo, WName, Score, Timer, Banner, Toast, HpText, ScanHint, NadeTxt, FlashTxt, Feed;
+        public Image HpFill, Hurt, White, HitMark, Scope, Threat; public RectTransform Cross;
+        public HoldButton Fire, Aim; public Button Reload, Swap, Nade, Flash, PauseBtn;
+        // duraklat / bitiş / ayarlar
+        public Button Resume, Quit, Again, EndMenu, SetBack, PauseSet; public Text EndTitle, EndMsg, EndStats; public Slider Volume; public Toggle Vibrate;
+
+        public static Ui Build(Transform parent)
+        {
+            F = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            var u = new Ui();
+            if (UnityEngine.Object.FindAnyObjectByType<EventSystem>() == null)
+            {
+                var es = new GameObject("EventSystem"); es.transform.SetParent(parent, false);
+                es.AddComponent<EventSystem>(); es.AddComponent<InputSystemUIInputModule>();
+            }
+            var cgo = new GameObject("UI"); cgo.transform.SetParent(parent, false);
+            var canvas = cgo.AddComponent<Canvas>(); canvas.renderMode = RenderMode.ScreenSpaceOverlay; canvas.sortingOrder = 10;
+            var sc = cgo.AddComponent<CanvasScaler>(); sc.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; sc.referenceResolution = new Vector2(1080, 1920); sc.matchWidthOrHeight = 0.5f;
+            cgo.AddComponent<GraphicRaycaster>();
+            u.Root = cgo.GetComponent<RectTransform>();
+            var safe = Rect("Safe", u.Root); Stretch(safe); safe.gameObject.AddComponent<SafeArea>();
+
+            u.BuildHud(safe); u.BuildMenu(safe); u.BuildLobby(safe); u.BuildPause(safe); u.BuildEnd(safe); u.BuildSettings(safe);
+            return u;
+        }
+
+        // ---------- yardımcılar ----------
+        public static RectTransform Rect(string n, Transform p) { var g = new GameObject(n, typeof(RectTransform)); g.transform.SetParent(p, false); return (RectTransform)g.transform; }
+        public static void Stretch(RectTransform r, float l = 0, float b = 0, float rr = 0, float t = 0) { r.anchorMin = Vector2.zero; r.anchorMax = Vector2.one; r.offsetMin = new Vector2(l, b); r.offsetMax = new Vector2(-rr, -t); }
+        public static void Place(RectTransform r, Vector2 anchor, Vector2 pos, Vector2 size) { r.anchorMin = r.anchorMax = anchor; r.pivot = new Vector2(0.5f, 0.5f); r.anchoredPosition = pos; r.sizeDelta = size; }
+
+        public static Image Img(string n, Transform p, Color c, Sprite s = null)
+        {
+            var r = Rect(n, p); var i = r.gameObject.AddComponent<Image>(); i.color = c; i.sprite = s; i.raycastTarget = false; return i;
+        }
+
+        public static Text Txt(string n, Transform p, string s, int size, Color c, TextAnchor a = TextAnchor.MiddleCenter, FontStyle st = FontStyle.Bold)
+        {
+            var r = Rect(n, p); var t = r.gameObject.AddComponent<Text>(); t.font = F; t.text = s; t.fontSize = size; t.color = c; t.alignment = a; t.fontStyle = st;
+            t.raycastTarget = false; t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Overflow; return t;
+        }
+
+        public static Button Btn(string label, Transform p, Vector2 anchor, Vector2 pos, Vector2 size, bool primary = false, int font = 38)
+        {
+            var r = Rect("Btn " + label, p); Place(r, anchor, pos, size);
+            var img = r.gameObject.AddComponent<Image>(); img.sprite = Round; img.type = Image.Type.Sliced; img.color = primary ? Color.white : new Color(1, 1, 1, 0.08f);
+            var o = r.gameObject.AddComponent<Outline>(); o.effectColor = new Color(1, 1, 1, primary ? 0 : 0.5f); o.effectDistance = new Vector2(2, -2);
+            var b = r.gameObject.AddComponent<Button>(); b.targetGraphic = img;
+            var t = Txt("Label", r, label, font, primary ? Color.black : Color.white); Stretch((RectTransform)t.transform);
+            return b;
+        }
+
+        public static HoldButton Round2(string label, Transform p, Vector2 anchor, Vector2 pos, float d, out Text t)
+        {
+            var r = Rect("Hold " + label, p); Place(r, anchor, pos, new Vector2(d, d));
+            var img = r.gameObject.AddComponent<Image>(); img.sprite = Circle; img.color = new Color(1, 1, 1, 0.12f);
+            var o = r.gameObject.AddComponent<Outline>(); o.effectColor = new Color(1, 1, 1, 0.6f); o.effectDistance = new Vector2(2, -2);
+            t = Txt("Label", r, label, Mathf.RoundToInt(d * 0.2f), Color.white); Stretch((RectTransform)t.transform);
+            return r.gameObject.AddComponent<HoldButton>();
+        }
+
+        public static Button RoundBtn(string label, Transform p, Vector2 anchor, Vector2 pos, float d, out Text t)
+        {
+            var r = Rect("Btn " + label, p); Place(r, anchor, pos, new Vector2(d, d));
+            var img = r.gameObject.AddComponent<Image>(); img.sprite = Circle; img.color = new Color(1, 1, 1, 0.12f);
+            var o = r.gameObject.AddComponent<Outline>(); o.effectColor = new Color(1, 1, 1, 0.6f); o.effectDistance = new Vector2(2, -2);
+            var b = r.gameObject.AddComponent<Button>(); b.targetGraphic = img;
+            t = Txt("Label", r, label, Mathf.RoundToInt(d * 0.22f), Color.white); Stretch((RectTransform)t.transform);
+            return b;
+        }
+
+        public static InputField Field(string placeholder, Transform p, Vector2 anchor, Vector2 pos, Vector2 size, int limit)
+        {
+            var r = Rect("Field", p); Place(r, anchor, pos, size);
+            var img = r.gameObject.AddComponent<Image>(); img.sprite = Round; img.type = Image.Type.Sliced; img.color = new Color(1, 1, 1, 0.1f);
+            var f = r.gameObject.AddComponent<InputField>();
+            var t = Txt("Text", r, "", 38, Color.white, TextAnchor.MiddleCenter, FontStyle.Normal); Stretch((RectTransform)t.transform, 20, 0, 20, 0); t.raycastTarget = false;
+            var ph = Txt("Placeholder", r, placeholder, 38, Dim, TextAnchor.MiddleCenter, FontStyle.Normal); Stretch((RectTransform)ph.transform, 20, 0, 20, 0);
+            f.textComponent = t; f.placeholder = ph; f.characterLimit = limit; f.targetGraphic = img;
+            return f;
+        }
+
+        static Sprite s_Round, s_Circle, s_Radial, s_Ring;
+        public static Sprite Round => s_Round ??= MakeRound(64, 22);
+        public static Sprite Circle => s_Circle ??= MakeRound(128, 64);
+        static Sprite MakeRound(int n, int rad)
+        {
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                float cx = Mathf.Clamp(x + 0.5f, rad, n - rad), cy = Mathf.Clamp(y + 0.5f, rad, n - rad);
+                float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(cx, cy));
+                tex.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01(rad - d + 0.5f)));
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100, 0, SpriteMeshType.FullRect, new Vector4(rad, rad, rad, rad));
+        }
+        /// <summary>Kenarlardan içe doğru solan doku (hasar kızarıklığı, flaş).</summary>
+        public static Sprite Radial => s_Radial ??= MakeRadial();
+        static Sprite MakeRadial()
+        {
+            const int N = 128; var tex = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < N; y++)
+            for (int x = 0; x < N; x++)
+            {
+                float dx = (x - N / 2f) / (N / 2f), dy = (y - N / 2f) / (N / 2f);
+                float r = Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dy)) * 0.6f + Mathf.Sqrt(dx * dx + dy * dy) * 0.4f;
+                tex.SetPixel(x, y, new Color(1, 1, 1, Mathf.SmoothStep(0, 1, (r - 0.45f) / 0.55f)));
+            }
+            tex.Apply(); return Sprite.Create(tex, new Rect(0, 0, N, N), new Vector2(0.5f, 0.5f));
+        }
+        public static Sprite Ring => s_Ring ??= MakeRing();
+        static Sprite MakeRing()
+        {
+            const int N = 256; var tex = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < N; y++)
+            for (int x = 0; x < N; x++)
+            {
+                float d = Vector2.Distance(new Vector2(x, y), new Vector2(N / 2f, N / 2f)) / (N / 2f);
+                tex.SetPixel(x, y, new Color(0, 0, 0, d < 0.92f ? 0 : 1));
+            }
+            tex.Apply(); return Sprite.Create(tex, new Rect(0, 0, N, N), new Vector2(0.5f, 0.5f));
+        }
+
+        // ---------- ekranlar ----------
+        void BuildMenu(RectTransform root)
+        {
+            Menu = Rect("Menu", root); Stretch(Menu);
+            var bg = Img("bg", Menu, new Color(0.03f, 0.03f, 0.04f, 0.92f)); Stretch(bg.rectTransform); bg.raycastTarget = true;
+            var C = new Vector2(0.5f, 0.5f);
+            var title = Txt("Title", Menu, "D Ü E L L O", 110, Color.white); Place(title.rectTransform, C, new Vector2(0, 700), new Vector2(1000, 140));
+            var sub = Txt("Sub", Menu, "AR LAZER SAVAŞI", 34, Dim); Place(sub.rectTransform, C, new Vector2(0, 610), new Vector2(1000, 50));
+            var how = Txt("How", Menu, "Telefonu kaldır, kamerayı rakibine çevir ve ateş et. Kafa en çok, kol ve bacak en az hasarı verir.", 32, new Color(1, 1, 1, 0.8f), TextAnchor.MiddleCenter, FontStyle.Normal);
+            Place(how.rectTransform, C, new Vector2(0, 520), new Vector2(900, 100));
+            Profile = Txt("Profile", Menu, "", 30, Accent); Place(Profile.rectTransform, C, new Vector2(0, 440), new Vector2(1000, 50));
+            Name = Field("Adın", Menu, C, new Vector2(-130, 330), new Vector2(560, 110), 14);
+            SetBtn = Btn("AYARLAR", Menu, C, new Vector2(330, 330), new Vector2(280, 110));
+            Solo = Btn("ANTRENMAN (BOT)", Menu, C, new Vector2(0, 180), new Vector2(760, 130), true, 42);
+            Range = Btn("DRONE SAVAŞI", Menu, C, new Vector2(0, 30), new Vector2(760, 120));
+            string[] mn = { "SÜRELİ 3 DK", "TEK CAN", "SAKLAMBAÇ" };
+            for (int i = 0; i < 3; i++) Modes[i] = Btn(mn[i], Menu, C, new Vector2(-260 + i * 260, -120), new Vector2(250, 90), i == 0, 28);
+            Create = Btn("ODA KUR", Menu, C, new Vector2(-300, -250), new Vector2(300, 110));
+            Code = Field("KOD", Menu, C, new Vector2(0, -250), new Vector2(260, 110), 4);
+            Code.contentType = InputField.ContentType.IntegerNumber;
+            Join = Btn("KATIL", Menu, C, new Vector2(300, -250), new Vector2(300, 110));
+            MenuMsg = Txt("Msg", Menu, "", 32, Red); Place(MenuMsg.rectTransform, C, new Vector2(0, -370), new Vector2(950, 90));
+            var cr = Txt("Credits", Menu, "Kamera görüntüsü telefondan çıkmaz, her şey cihazda işlenir.\nModeller (CC BY 4.0): Cransh · joopjp67 · Tiago Lopes · LeroyCake · Sesler CC0", 22, new Color(1, 1, 1, 0.4f), TextAnchor.MiddleCenter, FontStyle.Normal);
+            Place(cr.rectTransform, C, new Vector2(0, -560), new Vector2(950, 120));
+        }
+
+        void BuildLobby(RectTransform root)
+        {
+            Lobby = Rect("Lobby", root); Stretch(Lobby);
+            var bg = Img("bg", Lobby, new Color(0.03f, 0.03f, 0.04f, 0.94f)); Stretch(bg.rectTransform); bg.raycastTarget = true;
+            var C = new Vector2(0.5f, 0.5f);
+            var l = Txt("L", Lobby, "ODA KODU", 34, Dim); Place(l.rectTransform, C, new Vector2(0, 520), new Vector2(800, 50));
+            LobbyCode = Txt("Code", Lobby, "----", 170, Accent); Place(LobbyCode.rectTransform, C, new Vector2(0, 390), new Vector2(900, 200));
+            LobbyPlayers = Txt("Players", Lobby, "", 40, Color.white); Place(LobbyPlayers.rectTransform, C, new Vector2(0, 170), new Vector2(900, 200));
+            LobbyMsg = Txt("Msg", Lobby, "Arkadaşın bu kodla katılsın.", 32, Dim, TextAnchor.MiddleCenter, FontStyle.Normal); Place(LobbyMsg.rectTransform, C, new Vector2(0, 20), new Vector2(900, 80));
+            Ready = Btn("HAZIRIM", Lobby, C, new Vector2(0, -130), new Vector2(700, 130), true, 44);
+            Leave = Btn("ODADAN ÇIK", Lobby, C, new Vector2(0, -290), new Vector2(500, 100));
+        }
+
+        void BuildHud(RectTransform root)
+        {
+            Hud = Rect("Hud", root); Stretch(Hud);
+            Hurt = Img("Hurt", Hud, new Color(0.85f, 0, 0, 0), Radial); Stretch(Hurt.rectTransform);
+            White = Img("White", Hud, new Color(1, 1, 1, 0)); Stretch(White.rectTransform);
+            Scope = Img("Scope", Hud, new Color(1, 1, 1, 0), Ring); Place(Scope.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(2400, 2400));
+            Scope.preserveAspect = true;
+            var C = new Vector2(0.5f, 0.5f);
+            Cross = Rect("Cross", Hud); Place(Cross, C, Vector2.zero, new Vector2(80, 80));
+            for (int i = 0; i < 4; i++)
+            {
+                var b = Img("bar", Cross, Color.white); var rt = b.rectTransform;
+                var v = i < 2; rt.sizeDelta = v ? new Vector2(5, 22) : new Vector2(22, 5);
+                rt.anchoredPosition = i == 0 ? new Vector2(0, 26) : i == 1 ? new Vector2(0, -26) : i == 2 ? new Vector2(26, 0) : new Vector2(-26, 0);
+                b.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.6f);
+            }
+            var dot = Img("dot", Cross, Color.white); dot.rectTransform.sizeDelta = new Vector2(6, 6);
+            HitMark = Img("Hit", Hud, new Color(1, 1, 1, 0)); Place(HitMark.rectTransform, C, Vector2.zero, new Vector2(70, 70));
+            HitMark.rectTransform.localRotation = Quaternion.Euler(0, 0, 45);
+            HitMark.sprite = null;
+            Threat = Img("Threat", Hud, new Color(1, 0.2f, 0.15f, 0)); Place(Threat.rectTransform, C, Vector2.zero, new Vector2(18, 140));
+
+            // üst bilgi
+            var top = new Vector2(0.5f, 1f);
+            PauseBtn = Btn("II", Hud, new Vector2(0, 1), new Vector2(80, -80), new Vector2(110, 110), false, 40);
+            Score = Txt("Score", Hud, "", 34, Color.white); Place(Score.rectTransform, top, new Vector2(0, -70), new Vector2(700, 60));
+            Timer = Txt("Timer", Hud, "", 40, Accent); Place(Timer.rectTransform, top, new Vector2(0, -125), new Vector2(400, 60));
+            Feed = Txt("Feed", Hud, "", 28, Color.white, TextAnchor.UpperRight); Place(Feed.rectTransform, new Vector2(1, 1), new Vector2(-260, -110), new Vector2(480, 200));
+            Banner = Txt("Banner", Hud, "", 84, Color.white); Place(Banner.rectTransform, C, new Vector2(0, 330), new Vector2(1000, 140));
+            Banner.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.6f);
+            Toast = Txt("Toast", Hud, "", 34, Accent); Place(Toast.rectTransform, C, new Vector2(0, 220), new Vector2(1000, 60));
+            Toast.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.6f);
+            ScanHint = Txt("Scan", Hud, "Telefonu yavaşça gezdir, zemini tarıyorum…", 32, Color.white, TextAnchor.MiddleCenter, FontStyle.Normal); Place(ScanHint.rectTransform, C, new Vector2(0, -260), new Vector2(900, 60));
+
+            // can (solda dikey)
+            var hpBg = Img("HpBg", Hud, new Color(1, 1, 1, 0.22f)); Place(hpBg.rectTransform, new Vector2(0, 0.5f), new Vector2(40, 60), new Vector2(12, 560));
+            HpFill = Img("Hp", hpBg.rectTransform, Color.white); var hr = HpFill.rectTransform; hr.anchorMin = Vector2.zero; hr.anchorMax = new Vector2(1, 1); hr.offsetMin = hr.offsetMax = Vector2.zero; hr.pivot = new Vector2(0.5f, 0);
+            HpText = Txt("HpTxt", Hud, "", 30, Color.white); Place(HpText.rectTransform, new Vector2(0, 0.5f), new Vector2(60, 380), new Vector2(120, 50));
+
+            // mermi (sağda)
+            WName = Txt("WName", Hud, "", 28, Dim, TextAnchor.MiddleRight); Place(WName.rectTransform, new Vector2(1, 0.5f), new Vector2(-190, 380), new Vector2(340, 50));
+            Ammo = Txt("Ammo", Hud, "", 64, Color.white, TextAnchor.MiddleRight); Place(Ammo.rectTransform, new Vector2(1, 0.5f), new Vector2(-190, 310), new Vector2(340, 90));
+
+            // tuşlar
+            Fire = Round2("ATEŞ", Hud, new Vector2(1, 0), new Vector2(-160, 190), 230, out _);
+            Aim = Round2("NİŞAN", Hud, new Vector2(0, 0), new Vector2(150, 180), 180, out _);
+            Reload = RoundBtn("ŞARJÖR", Hud, new Vector2(1, 0), new Vector2(-370, 300), 120, out _);
+            Swap = RoundBtn("SİLAH", Hud, new Vector2(1, 0), new Vector2(-160, 420), 120, out _);
+            Nade = RoundBtn("BOMBA", Hud, new Vector2(0, 0), new Vector2(110, 400), 120, out NadeTxt);
+            Flash = RoundBtn("FLAŞ", Hud, new Vector2(0, 0), new Vector2(110, 540), 120, out FlashTxt);
+        }
+
+        void BuildPause(RectTransform root)
+        {
+            Pause = Rect("Pause", root); Stretch(Pause);
+            var bg = Img("bg", Pause, new Color(0, 0, 0, 0.75f)); Stretch(bg.rectTransform); bg.raycastTarget = true;
+            var C = new Vector2(0.5f, 0.5f);
+            var t = Txt("T", Pause, "DURAKLATILDI", 70, Color.white); Place(t.rectTransform, C, new Vector2(0, 260), new Vector2(900, 100));
+            Resume = Btn("DEVAM", Pause, C, new Vector2(0, 80), new Vector2(560, 120), true);
+            PauseSet = Btn("AYARLAR", Pause, C, new Vector2(0, -60), new Vector2(560, 110));
+            Quit = Btn("MENÜYE DÖN", Pause, C, new Vector2(0, -200), new Vector2(560, 110));
+        }
+
+        void BuildEnd(RectTransform root)
+        {
+            End = Rect("End", root); Stretch(End);
+            var bg = Img("bg", End, new Color(0, 0, 0, 0.82f)); Stretch(bg.rectTransform); bg.raycastTarget = true;
+            var C = new Vector2(0.5f, 0.5f);
+            EndTitle = Txt("T", End, "", 96, Color.white); Place(EndTitle.rectTransform, C, new Vector2(0, 520), new Vector2(1000, 130));
+            EndMsg = Txt("M", End, "", 34, Dim, TextAnchor.MiddleCenter, FontStyle.Normal); Place(EndMsg.rectTransform, C, new Vector2(0, 410), new Vector2(950, 90));
+            EndStats = Txt("S", End, "", 38, Color.white, TextAnchor.MiddleCenter, FontStyle.Normal); Place(EndStats.rectTransform, C, new Vector2(0, 150), new Vector2(950, 380));
+            Again = Btn("TEKRAR OYNA", End, C, new Vector2(0, -150), new Vector2(620, 130), true, 42);
+            EndMenu = Btn("MENÜ", End, C, new Vector2(0, -300), new Vector2(460, 110));
+        }
+
+        void BuildSettings(RectTransform root)
+        {
+            Settings = Rect("Settings", root); Stretch(Settings);
+            var bg = Img("bg", Settings, new Color(0.03f, 0.03f, 0.04f, 0.96f)); Stretch(bg.rectTransform); bg.raycastTarget = true;
+            var C = new Vector2(0.5f, 0.5f);
+            var t = Txt("T", Settings, "AYARLAR", 70, Color.white); Place(t.rectTransform, C, new Vector2(0, 520), new Vector2(900, 100));
+            var vl = Txt("VL", Settings, "SES", 34, Dim); Place(vl.rectTransform, C, new Vector2(0, 330), new Vector2(700, 50));
+            Volume = MakeSlider(Settings, C, new Vector2(0, 260), new Vector2(700, 60));
+            Vibrate = MakeToggle(Settings, "TİTREŞİM", C, new Vector2(0, 100));
+            SetBack = Btn("GERİ", Settings, C, new Vector2(0, -150), new Vector2(500, 120), true);
+        }
+
+        static Slider MakeSlider(Transform p, Vector2 a, Vector2 pos, Vector2 size)
+        {
+            var r = Rect("Slider", p); Place(r, a, pos, size);
+            var bg = Img("bg", r, new Color(1, 1, 1, 0.2f)); bg.rectTransform.anchorMin = new Vector2(0, 0.4f); bg.rectTransform.anchorMax = new Vector2(1, 0.6f); bg.rectTransform.offsetMin = bg.rectTransform.offsetMax = Vector2.zero;
+            var fa = Rect("Fill Area", r); fa.anchorMin = new Vector2(0, 0.4f); fa.anchorMax = new Vector2(1, 0.6f); fa.offsetMin = fa.offsetMax = Vector2.zero;
+            var fill = Img("Fill", fa, Accent); fill.rectTransform.offsetMin = fill.rectTransform.offsetMax = Vector2.zero;
+            var ha = Rect("Handle Area", r); Stretch(ha);
+            var h = Img("Handle", ha, Color.white, Circle); h.rectTransform.sizeDelta = new Vector2(60, 0); h.raycastTarget = true;
+            var s = r.gameObject.AddComponent<Slider>(); s.fillRect = fill.rectTransform; s.handleRect = h.rectTransform; s.targetGraphic = h; s.minValue = 0; s.maxValue = 1;
+            return s;
+        }
+
+        static Toggle MakeToggle(Transform p, string label, Vector2 a, Vector2 pos)
+        {
+            var r = Rect("Toggle", p); Place(r, a, pos, new Vector2(700, 100));
+            var box = Img("Box", r, new Color(1, 1, 1, 0.15f), Round); box.type = Image.Type.Sliced; box.raycastTarget = true;
+            box.rectTransform.anchorMin = box.rectTransform.anchorMax = new Vector2(0, 0.5f); box.rectTransform.sizeDelta = new Vector2(90, 90); box.rectTransform.anchoredPosition = new Vector2(45, 0);
+            var check = Img("Check", box.rectTransform, Accent, Round); check.type = Image.Type.Sliced; check.rectTransform.anchorMin = Vector2.zero; check.rectTransform.anchorMax = Vector2.one; check.rectTransform.offsetMin = new Vector2(14, 14); check.rectTransform.offsetMax = new Vector2(-14, -14);
+            var t = Txt("L", r, label, 38, Color.white, TextAnchor.MiddleLeft); var tr = t.rectTransform; tr.anchorMin = new Vector2(0, 0); tr.anchorMax = Vector2.one; tr.offsetMin = new Vector2(130, 0); tr.offsetMax = Vector2.zero;
+            var tg = r.gameObject.AddComponent<Toggle>(); tg.targetGraphic = box; tg.graphic = check;
+            return tg;
+        }
+
+        public void ShowOnly(RectTransform s)
+        {
+            foreach (var x in new[] { Menu, Lobby, Pause, End, Settings }) x.gameObject.SetActive(x == s);
+        }
+    }
+
+    /// <summary>Çentik ve alt çubuğun altında tuş kalmasın.</summary>
+    public class SafeArea : MonoBehaviour
+    {
+        Rect m_Last; RectTransform m_R;
+        void Awake() { m_R = (RectTransform)transform; Apply(); }
+        void Update() { if (Screen.safeArea != m_Last) Apply(); }
+        void Apply()
+        {
+            m_Last = Screen.safeArea; if (Screen.width <= 0) return;
+            var min = m_Last.position; var max = m_Last.position + m_Last.size;
+            min.x /= Screen.width; min.y /= Screen.height; max.x /= Screen.width; max.y /= Screen.height;
+            m_R.anchorMin = min; m_R.anchorMax = max; m_R.offsetMin = m_R.offsetMax = Vector2.zero;
+        }
+    }
+}

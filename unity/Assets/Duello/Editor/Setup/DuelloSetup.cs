@@ -1,0 +1,131 @@
+// Proje ayarları ve derleme: tek tıkla oyuncu ayarları, AR eklentileri, sahne, Android APK ve iOS Xcode projesi.
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEditor.Build.Reporting;
+using UnityEditor.SceneManagement;
+using UnityEditor.XR.Management;
+using UnityEditor.XR.Management.Metadata;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.XR.Management;
+
+namespace Duello.EditorTools
+{
+    public static class DuelloSetup
+    {
+        const string Scene = "Assets/Duello/Main.unity";
+        public const string Version = "2.0.0";
+        public const int AndroidCode = 100;     // Play'deki 1.0 sürüm kodundan (7) büyük olmalı
+
+        [MenuItem("Duello/2 - Projeyi Ayarla")]
+        public static void Setup()
+        {
+            PlayerSettings.companyName = "Yalduz";
+            PlayerSettings.productName = "Düello";
+            PlayerSettings.bundleVersion = Version;
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, "com.yalduz.duello");
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.yalduz.duello");
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
+            PlayerSettings.allowedAutorotateToPortrait = true;
+            PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
+            PlayerSettings.allowedAutorotateToLandscapeLeft = true;
+            PlayerSettings.allowedAutorotateToLandscapeRight = true;
+            PlayerSettings.SplashScreen.showUnityLogo = false;
+            PlayerSettings.colorSpace = ColorSpace.Gamma;
+
+            // iOS
+            PlayerSettings.iOS.cameraUsageDescription = "Düello, rakibini ve odayı görmek için kamerayı kullanır. Görüntü telefondan çıkmaz.";
+            PlayerSettings.iOS.targetOSVersionString = "16.0";
+            PlayerSettings.iOS.appleEnableAutomaticSigning = false;
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.iOS, ScriptingImplementation.IL2CPP);
+            PlayerSettings.SetArchitecture(NamedBuildTarget.iOS, 1);   // ARM64
+            PlayerSettings.statusBarHidden = true;
+
+            // Android (ARCore: en az Android 7, OpenGL ES 3, 64 bit, klasik Activity)
+            PlayerSettings.Android.bundleVersionCode = AndroidCode;
+            PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
+            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
+            PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.OpenGLES3 });
+            PlayerSettings.Android.applicationEntry = AndroidApplicationEntry.Activity;
+
+            // Hem eski hem yeni giriş sistemi (bazı paketler eskisini kullanır)
+            var ps = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset").FirstOrDefault();
+            if (ps != null)
+            {
+                var so = new SerializedObject(ps); var p = so.FindProperty("activeInputHandler");
+                if (p != null && p.intValue != 2) { p.intValue = 2; so.ApplyModifiedProperties(); Debug.Log("[Duello] Giriş sistemi 'Both' yapıldı; editör yeniden başlatılmalı."); }
+            }
+
+            // kodla çağrılan gölgelendiriciler derlemeye girsin
+            AlwaysInclude("Legacy Shaders/Particles/Additive", "Legacy Shaders/Particles/Alpha Blended", "Unlit/Color", "Unlit/Transparent", "Unlit/Texture");
+
+            SetupXR(BuildTargetGroup.iOS, "UnityEngine.XR.ARKit.ARKitLoader");
+            SetupXR(BuildTargetGroup.Android, "UnityEngine.XR.ARCore.ARCoreLoader");
+
+            if (!File.Exists(Scene))
+            {
+                var s = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+                EditorSceneManager.SaveScene(s, Scene);
+            }
+            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(Scene, true) };
+            AssetDatabase.SaveAssets();
+            Debug.Log("[Duello] Proje ayarlandı. Oyun kodla kurulur; Main sahnesini açıp Play'e basabilirsin.");
+        }
+
+        static void AlwaysInclude(params string[] names)
+        {
+            var gs = GraphicsSettings.GetGraphicsSettings();
+            var so = new SerializedObject(gs); var arr = so.FindProperty("m_AlwaysIncludedShaders");
+            foreach (var n in names)
+            {
+                var sh = Shader.Find(n); if (sh == null) { Debug.LogWarning("[Duello] gölgelendirici yok: " + n); continue; }
+                bool has = false; for (int i = 0; i < arr.arraySize; i++) if (arr.GetArrayElementAtIndex(i).objectReferenceValue == sh) has = true;
+                if (has) continue;
+                arr.InsertArrayElementAtIndex(arr.arraySize); arr.GetArrayElementAtIndex(arr.arraySize - 1).objectReferenceValue = sh;
+            }
+            so.ApplyModifiedProperties();
+        }
+
+        static void SetupXR(BuildTargetGroup group, string loader)
+        {
+            if (!EditorBuildSettings.TryGetConfigObject(XRGeneralSettings.k_SettingsKey, out XRGeneralSettingsPerBuildTarget per))
+            {
+                Directory.CreateDirectory("Assets/XR");
+                per = ScriptableObject.CreateInstance<XRGeneralSettingsPerBuildTarget>();
+                AssetDatabase.CreateAsset(per, "Assets/XR/XRGeneralSettingsPerBuildTarget.asset");
+                EditorBuildSettings.AddConfigObject(XRGeneralSettings.k_SettingsKey, per, true);
+            }
+            if (!per.HasManagerSettingsForBuildTarget(group)) per.CreateDefaultManagerSettingsForBuildTarget(group);
+            var gen = per.SettingsForBuildTarget(group);
+            gen.InitManagerOnStart = true;
+            var ok = XRPackageMetadataStore.AssignLoader(gen.AssignedSettings, loader, group);
+            Debug.Log($"[Duello] XR {group}: {loader} {(ok ? "etkin" : "zaten etkin / atanamadı")}");
+            EditorUtility.SetDirty(per);
+        }
+
+        [MenuItem("Duello/3 - Android APK (deneme)")]
+        public static void BuildApk() => Build(BuildTarget.Android, "Builds/Duello.apk", false);
+
+        [MenuItem("Duello/4 - Android AAB (mağaza)")]
+        public static void BuildAab() => Build(BuildTarget.Android, "Builds/Duello.aab", true);
+
+        [MenuItem("Duello/5 - iOS Xcode projesi")]
+        public static void BuildIos() => Build(BuildTarget.iOS, "Builds/ios", false);
+
+        static void Build(BuildTarget target, string path, bool aab)
+        {
+            Setup();
+            EditorUserBuildSettings.buildAppBundle = aab;
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
+            var opts = new BuildPlayerOptions { scenes = new[] { Scene }, locationPathName = path, target = target, options = BuildOptions.None };
+            var r = BuildPipeline.BuildPlayer(opts);
+            var msg = $"[Duello] Derleme {target}: {r.summary.result} · {r.summary.totalSize / 1048576f:F1} MB · {r.summary.totalErrors} hata · {path}";
+            if (r.summary.result == BuildResult.Succeeded) Debug.Log(msg); else Debug.LogError(msg);
+            if (Application.isBatchMode) EditorApplication.Exit(r.summary.result == BuildResult.Succeeded ? 0 : 1);
+        }
+    }
+}
