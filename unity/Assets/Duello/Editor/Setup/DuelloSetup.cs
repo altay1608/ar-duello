@@ -43,9 +43,9 @@ namespace Duello.EditorTools
             PlayerSettings.SetArchitecture(NamedBuildTarget.iOS, 1);   // ARM64
             PlayerSettings.statusBarHidden = true;
 
-            // Android (ARCore: en az Android 7, OpenGL ES 3, 64 bit, klasik Activity)
+            // Android (ARCore: en az Android 8, OpenGL ES 3, 64 bit, klasik Activity)
             PlayerSettings.Android.bundleVersionCode = AndroidCode;
-            PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
+            PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
