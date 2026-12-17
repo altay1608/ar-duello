@@ -33,6 +33,7 @@ namespace Duello.EditorTools
             PlayerSettings.allowedAutorotateToLandscapeLeft = true;
             PlayerSettings.allowedAutorotateToLandscapeRight = true;
             PlayerSettings.SplashScreen.showUnityLogo = false;
+            SetupIcons();
             // ARCore şart, derinlik sensörü isteğe bağlı (yoksa oyun çok az telefona kurulur)
             var arcore = UnityEditor.XR.ARCore.ARCoreSettings.GetOrCreateSettings();
             arcore.requirement = UnityEditor.XR.ARCore.ARCoreSettings.Requirement.Required;
@@ -115,6 +116,29 @@ namespace Duello.EditorTools
                 var msgs = t.GetProperty("Messages")?.GetValue(it) as string[];
                 Debug.Log($"[Duello] {System.IO.Path.GetFileName(path)} rapor: {type} {code} {(msgs != null ? string.Join(" | ", msgs) : "")}");
             }
+        }
+
+        /// <summary>1.0 sürümündeki ikon (1024 px, saydamlıksız) her platform ve her boy için.</summary>
+        public static void SetupIcons()
+        {
+            const string path = "Assets/Duello/Icon/icon1024.png";
+            if (AssetImporter.GetAtPath(path) is TextureImporter ti && (ti.textureCompression != TextureImporterCompression.Uncompressed || ti.npotScale != TextureImporterNPOTScale.None || ti.maxTextureSize < 1024))
+            {
+                ti.textureType = TextureImporterType.Default; ti.textureCompression = TextureImporterCompression.Uncompressed;
+                ti.npotScale = TextureImporterNPOTScale.None; ti.maxTextureSize = 2048; ti.mipmapEnabled = false; ti.alphaSource = TextureImporterAlphaSource.None;
+                ti.SaveAndReimport();
+            }
+            var icon = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (icon == null) { Debug.LogError("[Duello] ikon yok: " + path); return; }
+            PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);   // varsayılan ikon
+            foreach (var target in new[] { NamedBuildTarget.iOS, NamedBuildTarget.Android })
+            foreach (IconKind kind in System.Enum.GetValues(typeof(IconKind)))
+            {
+                if (kind == IconKind.Any) continue;
+                var n = PlayerSettings.GetIconSizes(target, kind).Length;
+                if (n > 0) PlayerSettings.SetIcons(target, Enumerable.Repeat(icon, n).ToArray(), kind);
+            }
+            Debug.Log("[Duello] ikonlar ayarlandı");
         }
 
         static void AlwaysInclude(params string[] names)

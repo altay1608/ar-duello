@@ -40,6 +40,7 @@ namespace Duello.EditorTools
                 switch (cmd)
                 {
                     case "setup": DuelloSetup.Setup(); break;
+                    case "icons": DuelloSetup.SetupIcons(); break;
                     case "apk": DuelloSetup.BuildApk(); break;
                     case "aab": DuelloSetup.BuildAab(); break;
                     case "ios": DuelloSetup.BuildIos(); break;
