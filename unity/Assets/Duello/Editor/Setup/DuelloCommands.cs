@@ -52,7 +52,11 @@ namespace Duello.EditorTools
                     case "portrait": DuelloGameView.Portrait(); break;
                     case "landscape": DuelloGameView.Landscape(); break;
                     case "scene": UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/Duello/Main.unity"); break;
-                    default: Out("bilinmeyen komut: " + cmd); return;
+                    case "shot": ScreenCapture.CaptureScreenshot(Path.GetFullPath("Cmd/shot.png")); break;
+                    default:
+                        // oyun içi test komutları: "dbg shop 2", "dbg range sniper" ...
+                        if (cmd.StartsWith("dbg ") && Application.isPlaying) { var g = UnityEngine.Object.FindAnyObjectByType<Duello.Game>(); if (g) g.DebugCmd(cmd.Substring(4)); break; }
+                        Out("bilinmeyen komut: " + cmd); return;
                 }
                 Out($"bitti: {cmd}");
             }

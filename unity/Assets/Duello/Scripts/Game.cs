@@ -350,6 +350,16 @@ namespace Duello
         }
         void RackSound() => Sfx.Play(m_W == "sniper" ? "bolt" : "rack", 0.9f);
 
+        /// <summary>Editörden test için (DuelloCommands "dbg ...").</summary>
+        public void DebugCmd(string c)
+        {
+            var a = c.Split(' ');
+            if (a[0] == "shop") { OpenShop(); if (a.Length > 1) { m_ShopGun = int.Parse(a[1]); m_ShopSkin = Economy.Equipped(Economy.Guns[m_ShopGun].key); RenderShop(); } }
+            else if (a[0] == "range") { StartRange(); if (a.Length > 1) { m_W = a[1]; m_Gun.Want(m_W); m_Gun.Swap = 1f; } }
+            else if (a[0] == "menu") ToMenu();
+            else if (a[0] == "skin" && a.Length > 1) { m_ShopSkin = a[1]; RenderShop(); }
+        }
+
         void SwapWeapon()
         {
             if (m_Reloading || !Alive || m_Gun.Swap > 0.05f) return;

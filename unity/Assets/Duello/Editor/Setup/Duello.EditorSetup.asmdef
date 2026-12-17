@@ -4,7 +4,8 @@
     "references": [
         "Unity.XR.Management",
         "Unity.XR.Management.Editor",
-        "Unity.XR.ARCore.Editor"
+        "Unity.XR.ARCore.Editor",
+        "Duello.Runtime"
     ],
     "includePlatforms": [
         "Editor"
