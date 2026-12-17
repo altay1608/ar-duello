@@ -1,5 +1,6 @@
-// Vücut kamerası görünümü (Unrecord tarzı): AR kamerası ve silah kamerası bir dokuya çizilir,
-// son kamera bu dokuyu balıkgözü lens, sarsıntı, hareket bulanıklığı ve renk tonuyla ekrana basar.
+// Vücut kamerası görünümü (Unrecord tarzı): AR kamerasının görüntüsü (OnRenderImage) balıkgözü lens, sarsıntı,
+// hareket bulanıklığı ve renk tonuyla ekrana basılır; silah kamerası üstüne çizilir.
+// Not: AR kamerasını targetTexture ile dokuya çizmek iPhone'da kamera arka planını siyah bırakıyordu, o yüzden kullanılmıyor.
 // Ateş edince ekran sarsılır (Kick). Nişan noktası Warp ile kaynak görüntüye çevrilir, böylece vuruş tespiti şaşmaz.
 using UnityEngine;
 
@@ -14,7 +15,7 @@ namespace Duello
         const float Distort = 0.16f, CA = 0.006f, Vig = 0.55f, Grain = 0.05f, Sat = 0.8f, Contrast = 1.08f;
         static readonly Vector3 Tint = new(1.04f, 1.0f, 0.93f);
 
-        ArRig m_Ar; Camera m_Present; RenderTexture m_Rt; Material m_Mat;
+        ArRig m_Ar; BodycamPresent m_Fx; Material m_Mat;
         bool m_On;
         Quaternion m_PrevRot; Vector2 m_Blur;
         // sarsıntı yayı: x,y kayma (uv), z dönme (radyan)
@@ -30,15 +31,7 @@ namespace Duello
             var sh = Resources.Load<Shader>("Shaders/Bodycam");
             if (sh == null || !sh.isSupported) { Debug.LogWarning("[Duello] bodycam shader yok"); return; }
             m_Mat = new Material(sh) { hideFlags = HideFlags.HideAndDontSave };
-            var go = new GameObject("Present Camera");
-            go.transform.SetParent(transform, false);
-            m_Present = go.AddComponent<Camera>();
-            m_Present.clearFlags = CameraClearFlags.Nothing;
-            m_Present.cullingMask = 0;
-            m_Present.depth = 10;
-            m_Present.useOcclusionCulling = false;
-            m_Present.allowHDR = false; m_Present.allowMSAA = false;
-            go.AddComponent<BodycamPresent>().Owner = this;
+            m_Fx = ar.Cam.gameObject.AddComponent<BodycamPresent>(); m_Fx.Owner = this;
             m_PrevRot = ar.Cam.transform.rotation;
             SetOn(Settings.Bodycam);
         }
@@ -46,25 +39,7 @@ namespace Duello
         public void SetOn(bool on)
         {
             m_On = on && m_Mat != null;
-            if (m_Present) m_Present.enabled = m_On;
-            if (!m_On)
-            {
-                if (m_Ar.Cam) m_Ar.Cam.targetTexture = null;
-                if (m_Ar.ViewCam) m_Ar.ViewCam.targetTexture = null;
-                if (m_Rt) { m_Rt.Release(); Destroy(m_Rt); m_Rt = null; }
-            }
-            else EnsureRt();
-        }
-
-        void EnsureRt()
-        {
-            int w = Screen.width, h = Screen.height;
-            if (m_Rt != null && m_Rt.width == w && m_Rt.height == h) return;
-            m_Ar.Cam.targetTexture = null; m_Ar.ViewCam.targetTexture = null;
-            if (m_Rt) { m_Rt.Release(); Destroy(m_Rt); }
-            m_Rt = new RenderTexture(w, h, 24, RenderTextureFormat.Default) { name = "Bodycam", antiAliasing = 1 };
-            m_Rt.Create();
-            m_Ar.Cam.targetTexture = m_Rt; m_Ar.ViewCam.targetTexture = m_Rt;
+            if (m_Fx) m_Fx.enabled = m_On;   // kapalıyken OnRenderImage hiç çalışmaz, AR kamerası doğrudan ekrana çizer
         }
 
         /// <summary>Ateş edince ekran sarsıntısı. k: silahın tepme gücü (AK 1, pompalı 2.2, keskin 2.6).</summary>
@@ -80,7 +55,6 @@ namespace Duello
             // yay: sarsıntı hızla söner
             m_SV += (-m_S * 260f - m_SV * 20f) * dt; m_S += m_SV * dt;
             if (!m_On || m_Ar.Cam == null) return;
-            EnsureRt();
 
             // telefon dönerken hareket bulanıklığı (pozlama ~1/45 sn)
             var cam = m_Ar.Cam.transform;
@@ -114,10 +88,10 @@ namespace Duello
             m_Mat.SetFloat("_T", Mathf.Repeat(Time.unscaledTime * 37f, 100f));
         }
 
-        internal void Present(RenderTexture dst)
+        internal void Present(RenderTexture src, RenderTexture dst)
         {
-            if (!m_On || m_Rt == null) return;
-            Graphics.Blit(m_Rt, dst, m_Mat);
+            if (!m_On) { Graphics.Blit(src, dst); return; }
+            Graphics.Blit(src, dst, m_Mat);
         }
 
         /// <summary>Ekranda görünen nokta (piksel) kaynak görüntüde (AR kamerası) hangi noktaya denk geliyor.</summary>
@@ -137,18 +111,17 @@ namespace Duello
 
         void OnDestroy()
         {
-            if (m_Rt) m_Rt.Release();
             if (I == this) I = null;
         }
     }
 
-    /// <summary>Son kamera: kendi bir şey çizmez, vücut kamerası dokusunu efektle ekrana basar.</summary>
+    /// <summary>AR kamerasının üstünde: kamera görüntüsü + dünya, efektle ekrana basılır.</summary>
     public class BodycamPresent : MonoBehaviour
     {
         public Bodycam Owner;
         void OnRenderImage(RenderTexture src, RenderTexture dst)
         {
-            if (Owner != null && Bodycam.On) Owner.Present(dst);
+            if (Owner != null && Bodycam.On) Owner.Present(src, dst);
             else Graphics.Blit(src, dst);
         }
     }
