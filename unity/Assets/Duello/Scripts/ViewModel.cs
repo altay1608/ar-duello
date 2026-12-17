@@ -148,8 +148,8 @@ namespace Duello
             Kick = Mathf.Min(2.6f, w.Kick);
             // gerçekçi geri tepme: namlu kalkar, silah geri gelir, rastgele yana ve yatar; yay toparlar
             float k = w.Kick * (1f - Ads * 0.55f);
-            m_SwRV += new Vector3(-Random.Range(140f, 200f), Random.Range(-60f, 60f), Random.Range(-110f, 110f)) * k;
-            m_SwPV += new Vector3(Random.Range(-0.12f, 0.12f), 0.25f, -1.1f) * k;
+            m_SwRV += new Vector3(-Random.Range(100f, 140f), Random.Range(-40f, 40f), Random.Range(-70f, 70f)) * k;
+            m_SwPV += new Vector3(Random.Range(-0.08f, 0.08f), 0.15f, -0.55f) * k;
             Bodycam.Kick(w.Kick);
         }
 
