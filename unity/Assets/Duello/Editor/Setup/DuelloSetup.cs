@@ -65,6 +65,7 @@ namespace Duello.EditorTools
 
             SetupXR(BuildTargetGroup.iOS, "UnityEngine.XR.ARKit.ARKitLoader");
             SetupXR(BuildTargetGroup.Android, "UnityEngine.XR.ARCore.ARCoreLoader");
+            SetupXR(BuildTargetGroup.Standalone, "UnityEngine.XR.Simulation.SimulationLoader");   // bilgisayarda Play: sanal odada deneme
 
             if (!File.Exists(Scene))
             {
