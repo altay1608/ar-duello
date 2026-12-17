@@ -220,6 +220,8 @@ namespace Duello
         bool Alive => !m_Dead && m_Hp > 0;
         bool CanShoot => !(m_Mode == Mode.Net && (m_Phase == "hide" || m_Role == "hider"));
 
+        Vector2 AimPoint => new Vector2(Screen.width / 2f, Screen.height / 2f) + m_Gun.AimPx;
+
         float SpreadPx()
         {
             var w = W; bool ads = m_Gun.Ads > 0.5f;
@@ -234,7 +236,7 @@ namespace Duello
             if (inv.ammo <= 0) { m_LastShot = Time.time; Sfx.Play("bolt", 0.5f, 1.6f); if (inv.mags > 0) Reload(); return; }
             m_LastShot = Time.time; m_Inv[m_W] = (inv.ammo - 1, inv.mags); m_Shots++;
             m_Body.Build(m_Pose);
-            var c = new Vector2(Screen.width / 2f, Screen.height / 2f);
+            var c = AimPoint;   // artı işaretinin olduğu yer (silah yaylanınca/geri tepince kayar)
             var hits = new List<string>(); Vector2 first = c; bool crateHit = false;
             bool canHitPerson = m_Mode == Mode.Net ? m_EAlive : m_Mode == Mode.Solo && Time.time > m_EnemyDownUntil;
             for (int i = 0; i < w.Pellets; i++)
@@ -479,7 +481,13 @@ namespace Duello
                 var g = 18 + spread * 0.7f;
                 b.anchoredPosition = i == 0 ? new Vector2(0, g) : i == 1 ? new Vector2(0, -g) : i == 2 ? new Vector2(g, 0) : new Vector2(-g, 0);
             }
-            u.Cross.gameObject.SetActive(!(w.Scope && m_Gun.Ads > 0.6f));
+            u.Cross.gameObject.SetActive(!(w.Scope && m_Gun.Ads > 0.6f) && m_Gun.Low < 0.6f);
+            // artı işareti silahla birlikte kayar ve yatar
+            if (RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)u.Cross.parent, AimPoint, null, out var lp))
+            {
+                u.Cross.anchoredPosition = lp; u.HitMark.rectTransform.anchoredPosition = lp;
+            }
+            u.Cross.localRotation = Quaternion.Euler(0, 0, m_Gun.AimRoll);
             var sc = u.Scope.color; sc.a = w.Scope ? Mathf.Clamp01((m_Gun.Ads - 0.6f) / 0.25f) : 0; u.Scope.color = sc;
             // tehdit oku: ateş etmeye hazırlanan drone ekran dışındaysa
             var th = m_Mode == Mode.Range ? m_Drones.Charging() : null;

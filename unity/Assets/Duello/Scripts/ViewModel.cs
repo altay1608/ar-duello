@@ -29,6 +29,10 @@ namespace Duello
         // eğim ataleti (yaylı): konum ve açı gecikmesi, yürüme sallantısı
         Vector3 m_SwP, m_SwPV, m_SwR, m_SwRV, m_PrevPos; float m_Speed, m_BobPh;
         float m_Low;   // aşağı bakınca silahı indirme (0..1)
+        /// <summary>Silahın gerçekte nişan aldığı yerin ekran merkezinden kayması (piksel) ve yatma açısı: artı işareti bunu izler.</summary>
+        public Vector2 AimPx { get; private set; }
+        public float AimRoll { get; private set; }
+        public float Low => m_Low;
         public float BaseFov { get; private set; } = 50f;
 
         public void Init(Camera arCam, Camera viewCam)
@@ -213,7 +217,14 @@ namespace Duello
             float lowT = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.45f, -0.85f, fy)) * (1f - Ads);
             m_Low = Mathf.Lerp(m_Low, lowT, Mathf.Min(1, dt * 6f));
             m_Pivot.localPosition += new Vector3(0.015f, -0.05f, -0.035f) * m_Low;
-            m_Pivot.localRotation = Quaternion.Euler(-(Kick * 0.035f * (1 - Ads * 0.5f) + dip * 3) * Mathf.Rad2Deg + m_SwR.x + 32f * m_Low, m_SwR.y - 6f * m_Low, m_SwR.z + Mathf.Sin(m_BobPh * 0.5f) * 1.2f * bob + 14f * m_Low);
+            float kickDeg = Kick * 0.035f * (1 - Ads * 0.5f) * Mathf.Rad2Deg;
+            float roll = m_SwR.z + Mathf.Sin(m_BobPh * 0.5f) * 1.2f * bob + 14f * m_Low;
+            m_Pivot.localRotation = Quaternion.Euler(-(kickDeg + dip * 3 * Mathf.Rad2Deg) + m_SwR.x + 32f * m_Low, m_SwR.y - 6f * m_Low, roll);
+            // artı işareti: namlunun baktığı yer (geri tepmede yukarı kalkar, yaylanınca kayar, silah yatınca döner)
+            float fpx = Screen.height / (2f * Mathf.Tan(m_View.fieldOfView * 0.5f * Mathf.Deg2Rad));
+            float yaw = Mathf.Clamp(m_SwR.y, -12f, 12f), up = Mathf.Clamp(kickDeg - m_SwR.x, -12f, 14f);
+            AimPx = new Vector2(Mathf.Tan(yaw * Mathf.Deg2Rad), Mathf.Tan(up * Mathf.Deg2Rad)) * fpx * 0.85f;
+            AimRoll = roll;
             m_Pivot.gameObject.SetActive(!Hidden);
         }
 
