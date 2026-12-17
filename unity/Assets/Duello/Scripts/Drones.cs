@@ -22,7 +22,7 @@ namespace Duello
         public void Init(ArRig ar)
         {
             m_Ar = ar;
-            m_Prefab = Resources.Load<GameObject>("Guns/drone");
+            m_Prefab = Resources.Load<GameObject>("Models3D/drone/drone");
             m_Eye = new Material(Shader.Find("Unlit/Color")) { color = new Color(1f, 0.15f, 0.1f) };
             m_Rotor = new Material(Shader.Find("Legacy Shaders/Particles/Alpha Blended")) { mainTexture = RotorTex() };
         }

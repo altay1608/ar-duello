@@ -84,10 +84,10 @@ namespace Duello.EditorTools
         [MenuItem("Duello/Modelleri yeniden içe aktar")]
         public static void ReimportModels()
         {
-            foreach (var guid in AssetDatabase.FindAssets("", new[] { "Assets/Resources/Guns" }))
+            foreach (var guid in AssetDatabase.FindAssets("", new[] { "Assets/Resources/Models3D" }))
             {
                 var path = AssetDatabase.GUIDToAssetPath(guid);
-                if (!path.EndsWith(".glb")) continue;
+                if (!(path.EndsWith(".glb") || path.EndsWith(".gltf"))) continue;
                 if (AssetDatabase.LoadAssetAtPath<GameObject>(path) != null) { Debug.Log($"[Duello] model hazır: {path}"); continue; }
                 AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
                 Debug.Log($"[Duello] yeniden içe aktarıldı: {path} → {(AssetDatabase.LoadAssetAtPath<GameObject>(path) != null ? "model" : "HÂLÂ MODEL DEĞİL")}");

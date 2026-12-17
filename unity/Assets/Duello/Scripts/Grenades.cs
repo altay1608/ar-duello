@@ -11,8 +11,8 @@ namespace Duello
         public void Init(ArRig ar)
         {
             m_Ar = ar;
-            m_Nade = Resources.Load<GameObject>("Guns/m67");
-            m_Flash = Resources.Load<GameObject>("Guns/m84");
+            m_Nade = Resources.Load<GameObject>("Models3D/m67/m67");
+            m_Flash = Resources.Load<GameObject>("Models3D/m84/m84");
             m_Bounce = new PhysicsMaterial("nade") { bounciness = 0.42f, dynamicFriction = 0.45f, staticFriction = 0.5f, bounceCombine = PhysicsMaterialCombine.Maximum };
         }
 
