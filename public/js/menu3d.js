@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { clone as skelClone } from '../vendor/three/utils/SkeletonUtils.js';
 
 const ORDER = ['ak', 'shotgun', 'sniper', 'pistol'];
-const NAMES = { ak: 'AK-74M', shotgun: 'REMINGTON 870', sniper: 'KESKİN NİŞANCI', pistol: 'FN 502' };
+const NAMES = { ak: 'AK-74M', shotgun: 'REMINGTON 870', sniper: 'AWP', pistol: 'FN 502' };
 
 function concreteTex(base, n = 512, cracks = 18) {
   const c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d');

@@ -168,7 +168,7 @@ const GUNS = {
              ads: { x: -0.095, y: 0.024, z: -0.02, rx: 0, ry: 0, fov: 5 } },
   shotgun: { file: 'shotgun.glb', s: 1, p: [0.05, -0.23, -0.04], r: [0, 180, 0], clips: { idle: 'SG_FPS_Idle', fire: 'SG_FPS_Shot', reload: 'SG_FPS_Reload' }, flash: [-0.055, 0.165, 0.98], fk: 0.06, body: ['remington'], fit: true,
              ads: { x: -0.11, y: 0.02, z: 0, rx: 0, ry: 0, fov: 7 } },
-  sniper:  { file: 'sniper.glb',  s: 1, p: [0.07, -0.27, -0.1], r: [0, 180, 0], clips: { idle: 'SRifle_Idle', fire: 'SRifle_Shot_nosight', reload: 'SRifle_Reload' }, flash: [-0.07, 0.16, 1.0], fk: 0.05, body: ['Rifle', 'Other'], fit: true,
+  sniper:  { file: 'sniper2.glb', s: 1, p: [0.07, -0.27, -0.1], r: [0, 180, 0], clips: { idle: 'SRifle_Idle', fire: 'SRifle_Shot_nosight', reload: 'SRifle_Reload' }, flash: [-0.06, 0.19, 1.22], fk: 0.05, body: ['awp_body', 'awp_glass', 'awp_scope', 'awp_lens'], fit: true,
              ads: { x: -0.14, y: 0.06, z: 0.05, rx: 0, ry: 0, fov: 9 } },
 };
 const PORT = { x: 0.03, y: -0.075, z: -0.2 };            // dikey tutuşta silah hedefi kapatmasın
