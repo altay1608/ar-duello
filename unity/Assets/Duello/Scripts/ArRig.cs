@@ -16,6 +16,7 @@ namespace Duello
         public Camera ViewCam { get; private set; }
         public ARCameraManager CamMgr { get; private set; }
         public ARCameraBackground Background { get; private set; }
+        public ArFeed Feed { get; private set; }
         public ARPlaneManager Planes { get; private set; }
         public ARRaycastManager Raycasts { get; private set; }
         public AROcclusionManager Occlusion { get; private set; }
@@ -65,8 +66,15 @@ namespace Duello
             CamMgr.requestedFacingDirection = CameraFacingDirection.World;
             CamMgr.autoFocusRequested = true;
             CamMgr.requestedLightEstimation = LightEstimation.AmbientIntensity;
+#if UNITY_IOS && !UNITY_EDITOR
+            // iPhone: kamera görüntüsünü kendi çizicimiz basar (yerleşik arka plan bu projede çizilmiyordu)
+            Feed = ArFeed.Attach(Cam, CamMgr);
+            if (Feed == null) Background = camGo.AddComponent<ARCameraBackground>();
+#else
             Background = camGo.AddComponent<ARCameraBackground>();
+#endif
             CamMgr.frameReceived += _ => Frames++;
+            Cam.allowHDR = false; Cam.allowMSAA = false;
 #if !UNITY_EDITOR
             Occlusion = camGo.AddComponent<AROcclusionManager>();
             Occlusion.requestedEnvironmentDepthMode = EnvironmentDepthMode.Fastest;   // destekleyen telefonda drone duvarın arkasına girer
