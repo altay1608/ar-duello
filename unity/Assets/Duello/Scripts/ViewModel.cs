@@ -28,6 +28,7 @@ namespace Duello
         Quaternion m_PrevRot; Vector2 m_Sway;
         // eğim ataleti (yaylı): konum ve açı gecikmesi, yürüme sallantısı
         Vector3 m_SwP, m_SwPV, m_SwR, m_SwRV, m_PrevPos; float m_Speed, m_BobPh;
+        float m_Low;   // aşağı bakınca silahı indirme (0..1)
         public float BaseFov { get; private set; } = 50f;
 
         public void Init(Camera arCam, Camera viewCam)
@@ -145,6 +146,11 @@ namespace Duello
             Play(m_Cur, 1, w.FitFire ? Mathf.Max(1f, len / (w.Interval * 0.95f)) : 1f);
             if (!(w.Scope && Ads > 0.6f)) { m_FlashT = 0.045f; m_Cur.Flash.gameObject.SetActive(true); m_Cur.Flash.localRotation = Quaternion.Euler(0, 0, Random.Range(0, 360f)); m_Cur.Flash.localScale = Vector3.one * w.FlashSize * Random.Range(0.85f, 1.4f); }
             Kick = Mathf.Min(2.6f, w.Kick);
+            // gerçekçi geri tepme: namlu kalkar, silah geri gelir, rastgele yana ve yatar; yay toparlar
+            float k = w.Kick * (1f - Ads * 0.55f);
+            m_SwRV += new Vector3(-Random.Range(140f, 200f), Random.Range(-60f, 60f), Random.Range(-110f, 110f)) * k;
+            m_SwPV += new Vector3(Random.Range(-0.12f, 0.12f), 0.25f, -1.1f) * k;
+            Bodycam.Kick(w.Kick);
         }
 
         public void ReloadAnim(float dur)
@@ -201,8 +207,13 @@ namespace Duello
             m_Pivot.localPosition = new Vector3(
                 w.AdsOff.x * Ads + po.x * pf + Mathf.Sin(t * 1.3f) * 0.0015f * idle + m_Sway.x,
                 w.AdsOff.y * Ads + po.y * pf + Mathf.Sin(t * 2.1f) * 0.0012f * idle + m_Sway.y - dip,
-                w.AdsOff.z * Ads + po.z * pf - Kick * 0.012f * (1 - Ads * 0.5f));
-            m_Pivot.localRotation = Quaternion.Euler(-(Kick * 0.035f * (1 - Ads * 0.5f) + dip * 3) * Mathf.Rad2Deg + m_SwR.x, m_SwR.y, m_SwR.z + Mathf.Sin(m_BobPh * 0.5f) * 1.2f * bob);
+                w.AdsOff.z * Ads + po.z * pf - Kick * 0.012f * (1 - Ads * 0.5f) + m_SwP.z);
+            // aşağı bakınca silah gövdeye doğru iner, namlu yere döner (videodaki gibi)
+            float fy = m_Cam.forward.y;
+            float lowT = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.45f, -0.85f, fy)) * (1f - Ads);
+            m_Low = Mathf.Lerp(m_Low, lowT, Mathf.Min(1, dt * 6f));
+            m_Pivot.localPosition += new Vector3(0.015f, -0.05f, -0.035f) * m_Low;
+            m_Pivot.localRotation = Quaternion.Euler(-(Kick * 0.035f * (1 - Ads * 0.5f) + dip * 3) * Mathf.Rad2Deg + m_SwR.x + 32f * m_Low, m_SwR.y - 6f * m_Low, m_SwR.z + Mathf.Sin(m_BobPh * 0.5f) * 1.2f * bob + 14f * m_Low);
             m_Pivot.gameObject.SetActive(!Hidden);
         }
 

@@ -19,6 +19,7 @@ namespace Duello
     {
         public static float Volume { get => PlayerPrefs.GetFloat("vol", 1f); set => PlayerPrefs.SetFloat("vol", value); }
         public static bool Vibrate { get => PlayerPrefs.GetInt("vib", 1) == 1; set => PlayerPrefs.SetInt("vib", value ? 1 : 0); }
+        public static bool Bodycam { get => PlayerPrefs.GetInt("bodycam", 1) == 1; set => PlayerPrefs.SetInt("bodycam", value ? 1 : 0); }
     }
 
     public partial class Game : MonoBehaviour
@@ -31,6 +32,7 @@ namespace Duello
 
         ArRig m_Ar; PoseTracker m_Pose; ViewModel m_Gun; Drones m_Drones; Grenades m_Nades; Net m_Net; Ui m_Ui;
         readonly BodyZones m_Body = new();
+        Bodycam m_Cam; BodyShadow m_Shadow;
 
         // oyun durumu
         Mode m_Mode; bool m_Running, m_Paused, m_Dead;
@@ -57,6 +59,8 @@ namespace Duello
             m_Nades = gameObject.AddComponent<Grenades>();
             m_Net = gameObject.AddComponent<Net>();
             m_Ui = Ui.Build(transform);
+            m_Cam = gameObject.AddComponent<Bodycam>(); m_Cam.Init(m_Ar);
+            m_Shadow = gameObject.AddComponent<BodyShadow>(); m_Shadow.Init(m_Ar);
         }
 
         void Start()
@@ -105,6 +109,8 @@ namespace Duello
             u.Volume.onValueChanged.AddListener(v => { Duello.Settings.Volume = v; Sfx.I.Volume = v; });
             u.Vibrate.isOn = Duello.Settings.Vibrate;
             u.Vibrate.onValueChanged.AddListener(v => Duello.Settings.Vibrate = v);
+            u.Bodycam.isOn = Duello.Settings.Bodycam;
+            u.Bodycam.onValueChanged.AddListener(v => { Duello.Settings.Bodycam = v; m_Cam.SetOn(v); });
             SelectMode(0);
         }
         bool m_ReadyFlag;
@@ -181,6 +187,7 @@ namespace Duello
         {
             m_Ui.ShowOnly(null); m_Ui.Hud.gameObject.SetActive(true);
             m_Running = true; m_Pose.Running = true;
+            m_Shadow.Reanchor();
         }
 
         void ToMenu()
@@ -232,7 +239,7 @@ namespace Duello
             bool canHitPerson = m_Mode == Mode.Net ? m_EAlive : m_Mode == Mode.Solo && Time.time > m_EnemyDownUntil;
             for (int i = 0; i < w.Pellets; i++)
             {
-                var pt = c + Random.insideUnitCircle * SpreadPx();
+                var pt = Bodycam.ToSource(c + Random.insideUnitCircle * SpreadPx());   // lens/sarsıntı sonrası gerçek nişan noktası
                 if (i == 0) first = pt;
                 var ray = m_Ar.Cam.ScreenPointToRay(pt);
                 if (m_Crate && m_Crate.GetComponent<Collider>().Raycast(ray, out _, 20f)) crateHit = true;

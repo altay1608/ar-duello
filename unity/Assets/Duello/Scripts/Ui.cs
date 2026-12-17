@@ -30,7 +30,7 @@ namespace Duello
         public Image HpFill, Hurt, White, HitMark, Scope, Threat; public RectTransform Cross;
         public HoldButton Fire, Aim; public Button Reload, Swap, Nade, Flash, PauseBtn;
         // duraklat / bitiş / ayarlar
-        public Button Resume, Quit, Again, EndMenu, SetBack, PauseSet; public Text EndTitle, EndMsg, EndStats; public Slider Volume; public Toggle Vibrate;
+        public Button Resume, Quit, Again, EndMenu, SetBack, PauseSet; public Text EndTitle, EndMsg, EndStats; public Slider Volume; public Toggle Vibrate, Bodycam;
 
         public static Ui Build(Transform parent)
         {
@@ -335,13 +335,15 @@ namespace Duello
             var vl = Txt("VL", Settings, "SES", 34, Dim); Place(vl.rectTransform, C, new Vector2(0, 330), new Vector2(700, 50));
             Volume = MakeSlider(Settings, C, new Vector2(0, 260), new Vector2(700, 60));
             Vibrate = MakeToggle(Settings, "TİTREŞİM", C, new Vector2(0, 100));
-            SetBack = Btn("GERİ", Settings, C, new Vector2(0, -150), new Vector2(500, 120), true);
+            Bodycam = MakeToggle(Settings, "VÜCUT KAMERASI", C, new Vector2(0, -30));
+            SetBack = Btn("GERİ", Settings, C, new Vector2(0, -220), new Vector2(500, 120), true);
 
             Land(t, C, new Vector2(0, 390));
             Land(vl, C, new Vector2(0, 240));
             Land(Volume, C, new Vector2(0, 170));
-            Land(Vibrate, C, new Vector2(0, 30));
-            Land(SetBack, C, new Vector2(0, -170));
+            Land(Vibrate, C, new Vector2(0, 40));
+            Land(Bodycam, C, new Vector2(0, -80));
+            Land(SetBack, C, new Vector2(0, -230));
         }
 
         static Slider MakeSlider(Transform p, Vector2 a, Vector2 pos, Vector2 size)
