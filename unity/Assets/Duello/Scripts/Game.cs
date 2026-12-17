@@ -357,7 +357,7 @@ namespace Duello
             if (a[0] == "shop") { OpenShop(); if (a.Length > 1) { m_ShopGun = int.Parse(a[1]); m_ShopSkin = Economy.Equipped(Economy.Guns[m_ShopGun].key); RenderShop(); } }
             else if (a[0] == "range") { StartRange(); if (a.Length > 1) { m_W = a[1]; m_Gun.Want(m_W); m_Gun.Swap = 1f; } }
             else if (a[0] == "menu") ToMenu();
-            else if (a[0] == "ar") UnityEngine.Debug.Log($"[Duello] AR {UnityEngine.XR.ARFoundation.ARSession.state} kare {m_Ar.Frames} feed {(m_Ar.Feed ? m_Ar.Feed.Frames : -1)} kök {m_Ar.transform.Find(\"AR Rig\")?.gameObject.activeSelf}");
+            else if (a[0] == "ar") { var rig = m_Ar.transform.Find("AR Rig"); UnityEngine.Debug.Log($"[Duello] AR {UnityEngine.XR.ARFoundation.ARSession.state} kare {m_Ar.Frames} feed {(m_Ar.Feed ? m_Ar.Feed.Frames : -1)} kök {(rig ? rig.gameObject.activeSelf : false)}"); }
             else if (a[0] == "skin" && a.Length > 1) { m_ShopSkin = a[1]; RenderShop(); }
         }
 
