@@ -28,13 +28,17 @@ namespace Duello
 
         public void Build()
         {
+            // her şey kapalı bir kökte kurulur, sonunda açılır: AR bileşenleri açıldığında XR Origin hazır olur
+            var root = new GameObject("AR Rig");
+            root.SetActive(false);
+            root.transform.SetParent(transform, false);
             var session = new GameObject("AR Session");
-            session.transform.SetParent(transform, false);
+            session.transform.SetParent(root.transform, false);
             session.AddComponent<ARSession>();
             session.AddComponent<ARInputManager>();
 
             var originGo = new GameObject("XR Origin");
-            originGo.transform.SetParent(transform, false);
+            originGo.transform.SetParent(root.transform, false);
             var offset = new GameObject("Camera Offset");
             offset.transform.SetParent(originGo.transform, false);
 
@@ -105,6 +109,8 @@ namespace Duello
             m_Floor = floor.transform;
             FloorY = -1.4f;
             m_Floor.position = new Vector3(0, FloorY - 0.1f, 0);
+
+            root.SetActive(true);
         }
 
         float m_NextFloor;
