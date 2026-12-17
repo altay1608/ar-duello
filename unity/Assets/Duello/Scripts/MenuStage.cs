@@ -70,12 +70,12 @@ namespace Duello
 
             // ışıklar
             var spot = new GameObject("Spot").AddComponent<Light>(); spot.transform.SetParent(m_Root, false);
-            spot.type = LightType.Spot; spot.color = new Color(1f, 0.94f, 0.85f); spot.intensity = 4.5f; spot.range = 10f; spot.spotAngle = 44f;
+            spot.type = LightType.Spot; spot.color = new Color(1f, 0.94f, 0.85f); spot.intensity = 6f; spot.range = 10f; spot.spotAngle = 44f;
             spot.transform.localPosition = new Vector3(0, 5.2f, 0.4f); spot.transform.LookAt(m_Root.TransformPoint(new Vector3(0, 0.9f, 0)));
             spot.shadows = LightShadows.Soft; spot.shadowStrength = 0.85f; spot.cullingMask = 1 << MenuLayer;
             PointLight(new Vector3(-2.6f, 1.6f, -1.6f), new Color(1f, 0.16f, 0.1f), 2.2f, 7f);
             PointLight(new Vector3(2.8f, 1.8f, -1.2f), new Color(0.16f, 0.42f, 1f), 2.0f, 7f);
-            PointLight(new Vector3(0.6f, 1.6f, 2.2f), new Color(0.55f, 0.6f, 0.7f), 0.7f, 5f);   // önden hafif dolgu
+            PointLight(new Vector3(0.6f, 1.9f, 2.4f), new Color(0.6f, 0.65f, 0.75f), 1.2f, 6f);   // önden hafif dolgu
 
             // ışık huzmesi
             m_Beam = new GameObject("Beam").transform; m_Beam.SetParent(m_Root, false); m_Beam.localPosition = new Vector3(0, 0.9f, 0.2f);
@@ -117,7 +117,14 @@ namespace Duello
             h = new GameObject("Show " + g.key).transform; h.SetParent(m_Turn, false);
             var inner = new GameObject("Inner").transform; inner.SetParent(h, false);
             var inst = Instantiate(prefab, inner); inst.transform.localPosition = Vector3.zero; inst.transform.localRotation = Quaternion.identity; inst.transform.localScale = Vector3.one;
-            foreach (var a in inst.GetComponentsInChildren<Animation>(true)) { a.Stop(); a.enabled = false; }
+            // bekleme pozunun ilk karesi: yedek şarjör gibi animasyonla gizlenen parçalar yerine oturur
+            foreach (var a in inst.GetComponentsInChildren<Animation>(true))
+            {
+                AnimationClip idle = null, any = null;
+                foreach (AnimationState st in a) { any ??= st.clip; if (st.name.ToLowerInvariant().Contains("idle")) idle = st.clip; }
+                (idle ?? any)?.SampleAnimation(a.gameObject, 0f);
+                a.Stop(); a.enabled = false;
+            }
             foreach (var a in inst.GetComponentsInChildren<Animator>(true)) a.enabled = false;
             SetLayer(inst.transform, MenuLayer);
 
@@ -186,12 +193,12 @@ namespace Duello
             }
             // kamera: kaidenin etrafında yavaş yay, hafif el titremesi; yatayda silah solda, dikeyde üstte
             bool land = Screen.width >= Screen.height;
-            float ang = -0.3f + Mathf.Sin(m_T * 0.08f) * 0.4f, R = land ? 2.05f : 2.9f;
+            float ang = -0.3f + Mathf.Sin(m_T * 0.08f) * 0.4f, R = land ? 2.6f : 3.3f;
             var ct = m_Cam.transform;
-            ct.localPosition = new Vector3(Mathf.Sin(ang) * R, 1.5f + Mathf.Sin(m_T * 0.21f) * 0.07f, Mathf.Cos(ang) * R);
+            ct.localPosition = new Vector3(Mathf.Sin(ang) * R, 1.85f + Mathf.Sin(m_T * 0.21f) * 0.07f, Mathf.Cos(ang) * R);
             ct.LookAt(m_Root.TransformPoint(new Vector3(0, 1.08f, 0)));
             ct.Rotate(0, 0, Mathf.Sin(m_T * 1.9f) * 0.12f, Space.Self);
-            m_Cam.lensShift = land ? new Vector2(0.18f, 0) : new Vector2(0, -0.3f);
+            m_Cam.lensShift = land ? new Vector2(0.11f, 0) : new Vector2(0, -0.26f);
             m_Cam.fieldOfView = 38f;
         }
 
