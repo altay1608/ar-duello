@@ -138,19 +138,13 @@ namespace Duello.EditorTools
                 var n = PlayerSettings.GetIconSizes(target, kind).Length;
                 if (n > 0) PlayerSettings.SetIcons(target, Enumerable.Repeat(icon, n).ToArray(), kind);
             }
-            // Android 8+: uyarlanabilir ikon (arka plan degrade + nişangah ön plan), yuvarlak ve eski tip ikon
+            // Android: uyarlanabilir ikon (arka plan degrade + nişangah ön plan); Unity 6.7 eski tipleri bundan üretir
             var bg = LoadIcon("Assets/Duello/Icon/icon_bg.png"); var fg = LoadIcon("Assets/Duello/Icon/icon_fg.png");
             if (bg != null && fg != null)
             {
                 var ad = PlayerSettings.GetPlatformIcons(NamedBuildTarget.Android, UnityEditor.Android.AndroidPlatformIconKind.Adaptive);
                 foreach (var i in ad) i.SetTextures(bg, fg);
                 PlayerSettings.SetPlatformIcons(NamedBuildTarget.Android, UnityEditor.Android.AndroidPlatformIconKind.Adaptive, ad);
-            }
-            foreach (var k in new[] { UnityEditor.Android.AndroidPlatformIconKind.Round, UnityEditor.Android.AndroidPlatformIconKind.Legacy })
-            {
-                var arr = PlayerSettings.GetPlatformIcons(NamedBuildTarget.Android, k);
-                foreach (var i in arr) i.SetTexture(icon);
-                PlayerSettings.SetPlatformIcons(NamedBuildTarget.Android, k, arr);
             }
             AssetDatabase.SaveAssets();
             Debug.Log("[Duello] ikonlar ayarlandı");
