@@ -32,7 +32,7 @@ namespace Duello
 
         ArRig m_Ar; PoseTracker m_Pose; ViewModel m_Gun; Drones m_Drones; Grenades m_Nades; Net m_Net; Ui m_Ui;
         readonly BodyZones m_Body = new();
-        Bodycam m_Cam; BodyShadow m_Shadow;
+        Bodycam m_Cam; BodyShadow m_Shadow; MenuStage m_Stage;
 
         // oyun durumu
         Mode m_Mode; bool m_Running, m_Paused, m_Dead;
@@ -61,6 +61,12 @@ namespace Duello
             m_Ui = Ui.Build(transform);
             m_Cam = gameObject.AddComponent<Bodycam>(); m_Cam.Init(m_Ar);
             m_Shadow = gameObject.AddComponent<BodyShadow>(); m_Shadow.Init(m_Ar);
+            // 3B başlangıç menüsü: oyun dışındayken arkada
+            QualitySettings.pixelLightCount = Mathf.Max(QualitySettings.pixelLightCount, 6);
+            m_Ar.Cam.cullingMask &= ~(1 << MenuStage.MenuLayer);
+            m_Stage = gameObject.AddComponent<MenuStage>(); m_Stage.Init();
+            m_Stage.Visible = () => !m_Running && !m_Ui.Hud.gameObject.activeSelf;
+            m_Stage.OnWeapon = n => m_Ui.MenuGun.text = "<size=22><color=#ff4a3d>S İ L A H</color></size>\n" + n;
         }
 
         void Start()

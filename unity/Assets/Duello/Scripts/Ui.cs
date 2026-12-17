@@ -22,7 +22,7 @@ namespace Duello
 
         public RectTransform Root, Menu, Lobby, Hud, Pause, End, Settings;
         // menü
-        public InputField Name, Code; public Text MenuMsg, Profile; public Button Solo, Range, Create, Join, SetBtn; public Button[] Modes = new Button[3];
+        public InputField Name, Code; public Text MenuGun, MenuMsg, Profile; public Button Solo, Range, Create, Join, SetBtn; public Button[] Modes = new Button[3];
         // lobi
         public Text LobbyCode, LobbyPlayers, LobbyMsg; public Button Ready, Leave;
         // oyun
@@ -170,7 +170,8 @@ namespace Duello
         void BuildMenu(RectTransform root)
         {
             Menu = Rect("Menu", root); Stretch(Menu);
-            var bg = Img("bg", Menu, new Color(0.03f, 0.03f, 0.04f, 0.92f)); Stretch(bg.rectTransform); bg.raycastTarget = true;
+            // arkada 3B menü sahnesi görünsün: yatayda sağa, dikeyde aşağı doğru koyulaşan perde
+            var bg = Img("bg", Menu, Color.white); Stretch(bg.rectTransform); bg.raycastTarget = true; bg.gameObject.AddComponent<MenuShade>();
             var C = new Vector2(0.5f, 0.5f);
             var title = Txt("Title", Menu, "D Ü E L L O", 110, Color.white); Place(title.rectTransform, C, new Vector2(0, 700), new Vector2(1000, 140));
             var sub = Txt("Sub", Menu, "AR LAZER SAVAŞI", 34, Dim); Place(sub.rectTransform, C, new Vector2(0, 610), new Vector2(1000, 50));
@@ -191,22 +192,33 @@ namespace Duello
             var cr = Txt("Credits", Menu, "Kamera görüntüsü telefondan çıkmaz, her şey cihazda işlenir.\nModeller (CC BY 4.0): Cransh · joopjp67 · Tiago Lopes · LeroyCake · Sesler CC0", 22, new Color(1, 1, 1, 0.4f), TextAnchor.MiddleCenter, FontStyle.Normal);
             Place(cr.rectTransform, C, new Vector2(0, -560), new Vector2(950, 120));
 
-            // yatay: solda başlık ve bilgi, sağda tuşlar
-            const float LX = -470, RX = 430;
-            Land(title, C, new Vector2(LX, 250), new Vector2(820, 140));
-            Land(sub, C, new Vector2(LX, 160), new Vector2(820, 50));
-            Land(how, C, new Vector2(LX, 50), new Vector2(760, 120));
-            Land(Profile, C, new Vector2(LX, -70), new Vector2(820, 50));
-            Land(cr, C, new Vector2(LX, -400), new Vector2(820, 110));
-            Land(Name, C, new Vector2(RX - 140, 380), new Vector2(520, 100));
-            Land(SetBtn, C, new Vector2(RX + 270, 380), new Vector2(260, 100));
-            Land(Solo, C, new Vector2(RX, 245), new Vector2(800, 120));
-            Land(Range, C, new Vector2(RX, 110), new Vector2(800, 110));
-            for (int i = 0; i < 3; i++) Land(Modes[i], C, new Vector2(RX - 270 + i * 270, -25), new Vector2(260, 90));
-            Land(Create, C, new Vector2(RX - 270, -150), new Vector2(260, 105));
-            Land(Code, C, new Vector2(RX, -150), new Vector2(240, 105));
-            Land(Join, C, new Vector2(RX + 270, -150), new Vector2(260, 105));
-            Land(MenuMsg, C, new Vector2(RX, -270), new Vector2(800, 80));
+            // silahın adı (sahnenin önünde) ve geliştirici imzası
+            MenuGun = Txt("Gun", Menu, "", 40, Color.white, TextAnchor.LowerLeft); MenuGun.supportRichText = true;
+            MenuGun.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.7f);
+            Place(MenuGun.rectTransform, new Vector2(0.5f, 1), new Vector2(0, -150), new Vector2(900, 120)); MenuGun.alignment = TextAnchor.MiddleCenter;
+            var credit = Txt("Credit", Menu, "© 2026 · Geliştirici <b>YALDUZ Web</b>", 24, new Color(1, 1, 1, 0.75f), TextAnchor.MiddleRight, FontStyle.Normal); credit.supportRichText = true;
+            Place(credit.rectTransform, new Vector2(0.5f, 0), new Vector2(0, 40), new Vector2(900, 40)); credit.alignment = TextAnchor.MiddleCenter;
+            // dikey: üstte sahne görünsün diye menü aşağı kayar
+            foreach (Transform ch in Menu) if (ch.TryGetComponent<Dual>(out var d) && ch != MenuGun.transform && ch != credit.transform) d.PPos.y -= 220;
+
+            // yatay: solda 3B sahne, sağda başlık ve tuşlar
+            const float RX = 450;
+            Land(title, C, new Vector2(RX, 450), new Vector2(820, 120));
+            Land(sub, C, new Vector2(RX, 385), new Vector2(820, 44));
+            Land(how, C, new Vector2(5000, 0), new Vector2(10, 10));
+            Land(Profile, C, new Vector2(RX, 335), new Vector2(820, 44));
+            Land(Name, C, new Vector2(RX - 140, 255), new Vector2(520, 95));
+            Land(SetBtn, C, new Vector2(RX + 270, 255), new Vector2(260, 95));
+            Land(Solo, C, new Vector2(RX, 140), new Vector2(800, 110));
+            Land(Range, C, new Vector2(RX, 25), new Vector2(800, 100));
+            for (int i = 0; i < 3; i++) Land(Modes[i], C, new Vector2(RX - 270 + i * 270, -85), new Vector2(260, 85));
+            Land(Create, C, new Vector2(RX - 270, -195), new Vector2(260, 95));
+            Land(Code, C, new Vector2(RX, -195), new Vector2(240, 95));
+            Land(Join, C, new Vector2(RX + 270, -195), new Vector2(260, 95));
+            Land(MenuMsg, C, new Vector2(RX, -285), new Vector2(800, 70));
+            Land(cr, C, new Vector2(RX, -385), new Vector2(820, 90));
+            Land(MenuGun, new Vector2(0, 0), new Vector2(300, 130), new Vector2(520, 120));
+            Land(credit, new Vector2(1, 0), new Vector2(-270, 30), new Vector2(520, 40));
         }
 
         void BuildLobby(RectTransform root)
@@ -376,6 +388,32 @@ namespace Duello
     }
 
     /// <summary>Çentik ve alt çubuğun altında tuş kalmasın.</summary>
+    /// <summary>Menü perdesi: yatayda soldan sağa, dikeyde yukarıdan aşağıya koyulaşır; sahne açıkta kalır.</summary>
+    public class MenuShade : MonoBehaviour
+    {
+        static Sprite s_H, s_V; Image m_I; int m_Last = -1;
+        void Awake() { m_I = GetComponent<Image>(); m_I.color = Color.white; }
+        void Update()
+        {
+            int land = Screen.width >= Screen.height ? 1 : 0;
+            if (land == m_Last) return; m_Last = land;
+            m_I.sprite = land == 1 ? (s_H ??= Make(true)) : (s_V ??= Make(false));
+        }
+        static Sprite Make(bool horiz)
+        {
+            const int N = 256; var t = new Texture2D(horiz ? N : 1, horiz ? 1 : N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            for (int i = 0; i < N; i++)
+            {
+                float u = i / (N - 1f);
+                float a = horiz ? (u < 0.36f ? 0.05f * u / 0.36f : u < 0.58f ? Mathf.Lerp(0.05f, 0.78f, (u - 0.36f) / 0.22f) : Mathf.Lerp(0.78f, 0.9f, (u - 0.58f) / 0.42f))
+                                : (1 - u < 0.3f ? 0.1f : 1 - u < 0.5f ? Mathf.Lerp(0.1f, 0.82f, (1 - u - 0.3f) / 0.2f) : Mathf.Lerp(0.82f, 0.92f, (1 - u - 0.5f) / 0.5f));
+                var c = new Color(0.016f, 0.024f, 0.035f, a);
+                if (horiz) t.SetPixel(i, 0, c); else t.SetPixel(0, i, c);
+            }
+            t.Apply(); return Sprite.Create(t, new Rect(0, 0, t.width, t.height), new Vector2(0.5f, 0.5f));
+        }
+    }
+
     /// <summary>Öğenin dikey ve yatay tutuştaki yeri.</summary>
     public class Dual : MonoBehaviour
     {

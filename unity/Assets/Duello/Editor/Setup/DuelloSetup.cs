@@ -67,7 +67,7 @@ namespace Duello.EditorTools
             }
 
             // kodla çağrılan gölgelendiriciler derlemeye girsin
-            AlwaysInclude("Legacy Shaders/Particles/Additive", "Legacy Shaders/Particles/Alpha Blended", "Unlit/Color", "Unlit/Transparent", "Unlit/Texture");
+            AlwaysInclude("Legacy Shaders/Particles/Additive", "Legacy Shaders/Particles/Alpha Blended", "Unlit/Color", "Unlit/Transparent", "Unlit/Texture", "Legacy Shaders/Specular", "Legacy Shaders/Diffuse");
 
             SetupXR(BuildTargetGroup.iOS, "UnityEngine.XR.ARKit.ARKitLoader");
             SetupXR(BuildTargetGroup.Android, "UnityEngine.XR.ARCore.ARCoreLoader");

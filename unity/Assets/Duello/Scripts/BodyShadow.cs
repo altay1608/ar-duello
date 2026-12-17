@@ -31,6 +31,7 @@ namespace Duello
             m_Sun.shadows = LightShadows.Soft;
             m_Sun.shadowStrength = 1f;
             m_Sun.shadowBias = 0.03f; m_Sun.shadowNormalBias = 0.3f;
+            m_Sun.cullingMask = ~(1 << MenuStage.MenuLayer);   // menü sahnesinin kendi ışıkları var
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
             RenderSettings.ambientLight = new Color(0.55f, 0.55f, 0.58f);
 
