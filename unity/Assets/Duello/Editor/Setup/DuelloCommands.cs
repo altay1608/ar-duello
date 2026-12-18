@@ -55,6 +55,7 @@ namespace Duello.EditorTools
                     case "shot": ScreenCapture.CaptureScreenshot(Path.GetFullPath("Cmd/shot.png")); break;
                     default:
                         // oyun içi test komutları: "dbg shop 2", "dbg range sniper" ...
+                        if (cmd.StartsWith("pkg ")) { s_Pkg = UnityEditor.PackageManager.Client.Add(cmd.Substring(4).Trim()); EditorApplication.update += WatchPkg; break; }
                         if (cmd.StartsWith("dbg ") && Application.isPlaying) { var g = UnityEngine.Object.FindAnyObjectByType<Duello.Game>(); if (g) g.DebugCmd(cmd.Substring(4)); break; }
                         Out("bilinmeyen komut: " + cmd); return;
                 }
@@ -64,5 +65,13 @@ namespace Duello.EditorTools
         }
 
         static void Out(string s) => File.AppendAllText(OutFile, $"[{DateTime.Now:HH:mm:ss}] {s}\n");
+        static UnityEditor.PackageManager.Requests.AddRequest s_Pkg;
+        static void WatchPkg()
+        {
+            if (s_Pkg == null || !s_Pkg.IsCompleted) return;
+            EditorApplication.update -= WatchPkg;
+            Out(s_Pkg.Status == UnityEditor.PackageManager.StatusCode.Success ? "paket kuruldu: " + s_Pkg.Result.packageId : "paket hatası: " + s_Pkg.Error?.message);
+            s_Pkg = null;
+        }
     }
 }
