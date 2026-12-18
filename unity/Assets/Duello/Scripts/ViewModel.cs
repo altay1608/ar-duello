@@ -119,7 +119,7 @@ namespace Duello
                 for (int b = 0; b < bones.Length; b++)
                 {
                     var n = bones[b] ? bones[b].name.ToLowerInvariant() : "";
-                    arm[b] = !n.Contains("hand") && (n.Contains("uparm") || n.Contains("forearm") || n.StartsWith("arm_") || n.Contains("shoulder") || n.Contains("clavicle"));
+                    arm[b] = !n.Contains("hand") && (n.Contains("uparm") || n.Contains("forearm") || n.Contains("twist") || n.StartsWith("arm_") || n.Contains("shoulder") || n.Contains("clavicle"));
                     anyArm |= arm[b];
                 }
                 if (!anyArm) continue;
