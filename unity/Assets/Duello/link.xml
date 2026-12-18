@@ -1,0 +1,7 @@
+<linker>
+  <!-- CreatePrimitive kapsül/silindir eklerken CapsuleCollider vb. sınıfları kullanır; iOS kod ayıklaması bunları silmesin -->
+  <assembly fullname="UnityEngine.PhysicsModule" preserve="all"/>
+  <assembly fullname="UnityEngine.CoreModule">
+    <type fullname="UnityEngine.MeshCollider" preserve="all"/>
+  </assembly>
+</linker>

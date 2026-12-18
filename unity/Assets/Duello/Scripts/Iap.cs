@@ -35,7 +35,7 @@ namespace Duello
                 s_Store = UnityIAPServices.GetDefaultStore();
                 s_C = new PurchasingController(s_Store);
                 s_C.OnProductsFetched += (s, p) => { Ready = true; Message = ""; s_C.FetchPurchases(); Changed?.Invoke(); };
-                s_C.OnProductsFetchFailed += (s, f) => { Message = "Mağaza ürünleri alınamadı."; Debug.LogWarning("[Duello] IAP ürün: " + f.FailureReason); Changed?.Invoke(); };
+                s_C.OnProductsFetchFailed += (s, f) => { Message = Ready ? "" : "Mağaza ürünleri yükleniyor, birazdan tekrar dene."; Debug.LogWarning("[Duello] IAP ürün: " + f.FailureReason); Changed?.Invoke(); };
                 s_C.OnStoreDisconnected += (s, d) => { Message = "Mağazaya bağlanılamadı."; Debug.LogWarning("[Duello] IAP bağlantı: " + d.message); Changed?.Invoke(); };
                 s_C.OnPurchasePending += OnPending;
                 s_C.OnPurchaseFailed += (s, o) => { Message = o.FailureReason == PurchaseFailureReason.UserCancelled ? "" : "Satın alma tamamlanmadı."; Changed?.Invoke(); };
@@ -46,13 +46,29 @@ namespace Duello
                     Changed?.Invoke();
                 };
                 await s_C.Connect();
-                var defs = new List<ProductDefinition>();
-                foreach (var p in Packs) defs.Add(new ProductDefinition(p.id, ProductType.Consumable));
-                defs.Add(new ProductDefinition(Founder, ProductType.NonConsumable));
-                defs.Add(new ProductDefinition(Deluxe, ProductType.NonConsumable));
-                s_C.FetchProductsWithNoRetries(defs, s_Store);
+                s_Connected = true;
+                Fetch();
             }
             catch (Exception e) { Message = "Mağaza açılamadı."; Debug.LogWarning("[Duello] IAP: " + e.Message); Changed?.Invoke(); }
+        }
+
+        static bool s_Connected; static float s_LastFetch = -100f;
+        static void Fetch()
+        {
+            s_LastFetch = Time.realtimeSinceStartup;
+            var defs = new List<ProductDefinition>();
+            foreach (var p in Packs) defs.Add(new ProductDefinition(p.id, ProductType.Consumable));
+            defs.Add(new ProductDefinition(Founder, ProductType.NonConsumable));
+            defs.Add(new ProductDefinition(Deluxe, ProductType.NonConsumable));
+            s_C.FetchProductsWithNoRetries(defs, s_Store);
+        }
+        /// <summary>Mağaza açılınca: fiyatı gelmemiş ürün varsa yeniden iste (yeni eklenen ürünler mağazada geç görünebilir).</summary>
+        public static void Refresh()
+        {
+            if (!s_Connected || s_C == null || Time.realtimeSinceStartup - s_LastFetch < 5f) return;
+            bool missing = Price(Founder) == null || Price(Deluxe) == null;
+            foreach (var p in Packs) if (Price(p.id) == null) missing = true;
+            if (missing) try { Fetch(); } catch (Exception e) { Debug.LogWarning("[Duello] IAP: " + e.Message); }
         }
 
         static void OnPending(string store, PendingOrder order)

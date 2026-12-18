@@ -306,30 +306,30 @@ namespace Duello
             var bg = Img("bg", Store, new Color(0.03f, 0.05f, 0.1f, 1f)); Stretch(bg.rectTransform); bg.raycastTarget = true;
             var glow = Img("glow", Store, new Color(0.15f, 0.3f, 0.75f, 0.35f)); var gr = glow.rectTransform; gr.anchorMin = new Vector2(0, 0.55f); gr.anchorMax = Vector2.one; gr.offsetMin = gr.offsetMax = Vector2.zero;
             var C = new Vector2(0.5f, 0.5f);
-            var t = Txt("T", Store, "MAĞAZA", 64, Color.white); Place(t.rectTransform, C, new Vector2(-220, 760), new Vector2(500, 90));
-            StoreGold = Txt("Gold", Store, "", 36, Accent, TextAnchor.MiddleRight); Place(StoreGold.rectTransform, C, new Vector2(260, 760), new Vector2(400, 60));
-            var kt = Txt("KT", Store, "SİLAH PAKETLERİ", 28, Dim, TextAnchor.MiddleLeft); Place(kt.rectTransform, C, new Vector2(-260, 660), new Vector2(500, 40));
+            var t = Txt("T", Store, "MAĞAZA", 64, Color.white); Place(t.rectTransform, C, new Vector2(-190, 760), new Vector2(460, 90));
+            StoreGold = Txt("Gold", Store, "", 36, Accent, TextAnchor.MiddleRight); Place(StoreGold.rectTransform, C, new Vector2(220, 760), new Vector2(380, 60));
+            var kt = Txt("KT", Store, "SİLAH PAKETLERİ", 28, Dim, TextAnchor.MiddleLeft); Place(kt.rectTransform, C, new Vector2(-190, 660), new Vector2(460, 40));
             KitBtns = new Button[2];
             for (int i = 0; i < 2; i++)
             {
-                var b = Btn("", Store, C, new Vector2(0, 545 - i * 215), new Vector2(980, 195), i == 1, 30); KitBtns[i] = b;
+                var b = Btn("", Store, C, new Vector2(0, 545 - i * 215), new Vector2(860, 195), i == 1, 30); KitBtns[i] = b;
                 var lab = b.GetComponentInChildren<Text>(); lab.supportRichText = true; lab.lineSpacing = 0.95f;
                 if (i == 1) { b.GetComponent<Image>().color = new Color(1f, 0.78f, 0.25f); lab.color = Color.black; }
                 else b.GetComponent<Image>().color = new Color(0.16f, 0.3f, 0.6f, 0.95f);
             }
-            var pt = Txt("PT", Store, "ALTIN", 28, Dim, TextAnchor.MiddleLeft); Place(pt.rectTransform, C, new Vector2(-260, 210), new Vector2(500, 40));
+            var pt = Txt("PT", Store, "ALTIN", 28, Dim, TextAnchor.MiddleLeft); Place(pt.rectTransform, C, new Vector2(-190, 210), new Vector2(460, 40));
             PackBtns = new Button[Iap.Packs.Length];
             for (int i = 0; i < PackBtns.Length; i++)
             {
-                int col = i % 2, row = i / 2; float x = PackBtns.Length % 2 == 1 && i == PackBtns.Length - 1 ? 0 : (col == 0 ? -248 : 248);
-                var b = Btn("", Store, C, new Vector2(x, 105 - row * 175), new Vector2(i == PackBtns.Length - 1 && PackBtns.Length % 2 == 1 ? 980 : 484, 160), false, 30); PackBtns[i] = b;
+                int col = i % 2, row = i / 2; float x = PackBtns.Length % 2 == 1 && i == PackBtns.Length - 1 ? 0 : (col == 0 ? -218 : 218);
+                var b = Btn("", Store, C, new Vector2(x, 105 - row * 175), new Vector2(i == PackBtns.Length - 1 && PackBtns.Length % 2 == 1 ? 860 : 424, 160), false, 30); PackBtns[i] = b;
                 b.GetComponent<Image>().color = new Color(0.13f, 0.2f, 0.36f, 0.95f);
                 var lab = b.GetComponentInChildren<Text>(); lab.supportRichText = true; lab.lineSpacing = 0.95f;
             }
-            RestoreBtn = Btn("SATIN ALIMLARI GERİ YÜKLE", Store, C, new Vector2(0, -470), new Vector2(980, 90), false, 26);
+            RestoreBtn = Btn("SATIN ALIMLARI GERİ YÜKLE", Store, C, new Vector2(0, -470), new Vector2(860, 90), false, 26);
             StoreBack = Btn("GERİ", Store, C, new Vector2(0, -590), new Vector2(500, 120), true);
-            StoreMsg = Txt("Msg", Store, "", 28, Accent); Place(StoreMsg.rectTransform, C, new Vector2(0, -700), new Vector2(980, 50));
-            var legal = Txt("Legal", Store, "Satın alımlar Apple / Google hesabından ödenir. Altın ve silahlar bu cihazda saklanır.", 20, Dim, TextAnchor.MiddleCenter, FontStyle.Normal); Place(legal.rectTransform, C, new Vector2(0, -780), new Vector2(980, 60));
+            StoreMsg = Txt("Msg", Store, "", 28, Accent); Place(StoreMsg.rectTransform, C, new Vector2(0, -700), new Vector2(860, 50));
+            var legal = Txt("Legal", Store, "Satın alımlar Apple / Google hesabından ödenir. Altın ve silahlar bu cihazda saklanır.", 20, Dim, TextAnchor.MiddleCenter, FontStyle.Normal); Place(legal.rectTransform, C, new Vector2(0, -785), new Vector2(860, 70));
 
             Land(t, C, new Vector2(-640, 450), new Vector2(500, 90));
             Land(StoreGold, C, new Vector2(620, 450), new Vector2(400, 60));
@@ -476,9 +476,9 @@ namespace Duello
             Bodycam = MakeToggle(Settings, "VÜCUT KAMERASI", C, new Vector2(0, -30));
             Shadows = MakeToggle(Settings, "GÖLGELER", C, new Vector2(0, -160));
             Occl = MakeToggle(Settings, "DERİNLİK (LIDAR)", C, new Vector2(0, -290));
-            PrivacyBtn = Btn("GİZLİLİK", Settings, C, new Vector2(-330, -400), new Vector2(300, 80), false, 24);
-            SupportBtn = Btn("DESTEK", Settings, C, new Vector2(0, -400), new Vector2(300, 80), false, 24);
-            SetRestoreBtn = Btn("SATIN ALIMLARI GERİ YÜKLE", Settings, C, new Vector2(330, -400), new Vector2(300, 80), false, 24);
+            PrivacyBtn = Btn("GİZLİLİK", Settings, C, new Vector2(-290, -400), new Vector2(270, 80), false, 24);
+            SupportBtn = Btn("DESTEK", Settings, C, new Vector2(0, -400), new Vector2(270, 80), false, 24);
+            SetRestoreBtn = Btn("GERİ YÜKLE", Settings, C, new Vector2(290, -400), new Vector2(270, 80), false, 24);
             SetBack = Btn("GERİ", Settings, C, new Vector2(0, -530), new Vector2(500, 120), true);
 
             Land(t, C, new Vector2(0, 420));
@@ -574,9 +574,14 @@ namespace Duello
         void Apply()
         {
             int land = Screen.width > Screen.height ? 1 : 0;
-            if (land == m_Last) return;
-            m_Last = land;
+            int key = land * 100000 + Screen.width + Screen.height * 3;
+            if (key == m_Last) return;
+            m_Last = key;
             m_Sc.referenceResolution = land == 1 ? new Vector2(1920, 1080) : new Vector2(1080, 1920);
+            // uzun telefonlarda kısa kenara, tablet gibi kare ekranlarda uzun kenara göre ölçekle: 16:9 düzen her ekrana sığar
+            float ratio = Mathf.Max(Screen.width, Screen.height) / (float)Mathf.Max(1, Mathf.Min(Screen.width, Screen.height));
+            bool shortSide = ratio >= 16f / 9f;
+            m_Sc.matchWidthOrHeight = land == 1 ? (shortSide ? 1f : 0f) : (shortSide ? 0f : 1f);
             foreach (var d in GetComponentsInChildren<Dual>(true)) d.Apply(land == 1);
         }
     }

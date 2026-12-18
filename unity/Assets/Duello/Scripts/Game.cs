@@ -64,11 +64,11 @@ namespace Duello
             m_Net = gameObject.AddComponent<Net>();
             m_Ui = Ui.Build(transform);
             m_Cam = gameObject.AddComponent<Bodycam>(); m_Cam.Init(m_Ar);
-            m_Shadow = gameObject.AddComponent<BodyShadow>(); m_Shadow.Init(m_Ar);
+            try { m_Shadow = gameObject.AddComponent<BodyShadow>(); m_Shadow.Init(m_Ar); } catch (System.Exception e) { Debug.LogException(e); }
             // 3B başlangıç menüsü: oyun dışındayken arkada
             QualitySettings.pixelLightCount = Mathf.Max(QualitySettings.pixelLightCount, 6);
             m_Ar.Cam.cullingMask &= ~(1 << MenuStage.MenuLayer);
-            m_Stage = gameObject.AddComponent<MenuStage>(); m_Stage.Init();
+            m_Stage = gameObject.AddComponent<MenuStage>(); try { m_Stage.Init(); } catch (System.Exception e) { Debug.LogException(e); }
             m_Stage.Visible = () => !m_Running && !m_Ui.Hud.gameObject.activeSelf && (m_Ui.Menu.gameObject.activeSelf || m_Ui.Shop.gameObject.activeSelf);
             m_Stage.OnWeapon = n => m_Ui.MenuGun.text = "<size=22><color=#ff4a3d>S İ L A H</color></size>\n" + n;
         }
@@ -244,7 +244,7 @@ namespace Duello
         }
 
         // ---------- mağaza ----------
-        void OpenStore(bool fromShop) { m_StoreFromShop = fromShop; m_Ui.ShowOnly(m_Ui.Store); RenderStore(); }
+        void OpenStore(bool fromShop) { m_StoreFromShop = fromShop; Iap.Refresh(); m_Ui.ShowOnly(m_Ui.Store); RenderStore(); }
         void CloseStore() { m_Ui.ShopMsg.text = ""; if (m_StoreFromShop) { m_Ui.ShowOnly(m_Ui.Shop); RenderShop(); } else { m_Ui.ShowOnly(m_Ui.Menu); RenderGold(); } }
         void RenderStore()
         {
