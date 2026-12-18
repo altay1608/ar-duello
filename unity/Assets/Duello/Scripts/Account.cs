@@ -151,7 +151,7 @@ namespace Duello
         {
             if (!Ready || !AuthenticationService.Instance.IsSignedIn) return;
             s_Saving = true; s_Dirty = false;
-            try { await CloudSaveService.Instance.Data.Player.SaveAsync(new Dictionary<string, object> { { Key, Export() } }); }
+            try { await CloudSaveService.Instance.Data.Player.SaveAsync(new Dictionary<string, object> { { Key, Export() } }); Debug.Log("[Duello] Bulut kaydı tamam (" + AuthenticationService.Instance.PlayerId + ", altın " + Economy.Gold + ")"); }
             catch (Exception e) { s_Dirty = true; Debug.LogWarning("[Duello] Bulut kaydı: " + e.Message); }
             s_Saving = false;
         }
@@ -165,7 +165,7 @@ namespace Duello
                 if (d.TryGetValue(Key, out var item))
                 {
                     var p = item.Value.GetAs<Profile>();
-                    if (p != null) Import(p, merge);
+                    if (p != null) { Import(p, merge); Debug.Log("[Duello] Buluttan profil alındı (altın " + p.gold + ")"); }
                 }
                 else s_Dirty = true; // sunucuda yok: ilk kayıt
             }

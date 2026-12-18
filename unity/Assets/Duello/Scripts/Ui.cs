@@ -534,8 +534,8 @@ namespace Duello
             Land(pan, C, new Vector2(0, 30), new Vector2(1500, 720));
             Land(t, C, new Vector2(0, 450));
             Land(ic, C, new Vector2(-520, 200), new Vector2(150, 150));
-            Land(AccStatus, C, new Vector2(-520, 60), new Vector2(560, 90));
-            Land(info, C, new Vector2(-520, -110), new Vector2(560, 260));
+            Land(AccStatus, C, new Vector2(-520, 80), new Vector2(580, 100));
+            Land(info, C, new Vector2(-520, -120), new Vector2(580, 260));
             Land(AccSignIn, C, new Vector2(330, 200), new Vector2(720, 130));
             Land(AccPortal, C, new Vector2(145, 50), new Vector2(350, 95));
             Land(AccDelete, C, new Vector2(515, 50), new Vector2(350, 95));
