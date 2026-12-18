@@ -23,6 +23,7 @@ namespace Duello.EditorTools
             "com.unity.cloud.gltfast",
             "com.unity.inputsystem",
             "com.unity.mathematics",
+            "com.unity.purchasing",
         };
 
         static ListRequest s_List;
