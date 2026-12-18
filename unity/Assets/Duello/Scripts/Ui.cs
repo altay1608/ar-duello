@@ -18,11 +18,12 @@ namespace Duello
     public class Ui
     {
         public static Font F;
+        public static readonly Color DarkInk = new Color(0.16f, 0.09f, 0.0f);
         public static readonly Color Accent = new(1f, 0.83f, 0.25f), Red = new(1f, 0.25f, 0.2f), Dim = new(1, 1, 1, 0.55f), Panel = new(0, 0, 0, 0.55f);
 
         public RectTransform Root, Menu, Lobby, Hud, Pause, End, Settings, Shop, Store;
         // mağaza
-        public Text GoldTxt, ShopGold, ShopName, ShopMsg, SkinTitle, StoreGold, StoreMsg; public Button ShopBtn, StoreBtn, ShopAction, ShopBack, BuyGoldBtn, StoreBack, RestoreBtn; public Button[] KitBtns, PackBtns; public Image[] StatBars; public Text[] StatVals; public Button[] ShopGuns = new Button[4], ShopSkins; public Image[] ShopSwatch;
+        public Text GoldTxt, ShopGold, ShopName, ShopMsg, SkinTitle, StoreGold, StoreMsg; public Button ShopBtn, StoreBtn, ShopAction, ShopBack, BuyGoldBtn, StoreBack, RestoreBtn; public Button[] KitBtns, PackBtns; public Image[] StatBars; public Image[] ShopLocks = new Image[4]; public Text[] StatVals; public Button[] ShopGuns = new Button[4], ShopSkins; public Image[] ShopSwatch;
         // menü
         public InputField Name, Code; public Text MenuGun, MenuMsg, Profile; public Button Solo, Range, Create, Join, SetBtn; public Button[] Modes = new Button[3];
         // lobi
@@ -36,7 +37,7 @@ namespace Duello
 
         public static Ui Build(Transform parent)
         {
-            F = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            F = Skin.Font ?? Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             var u = new Ui();
             if (UnityEngine.Object.FindAnyObjectByType<EventSystem>() == null)
             {
@@ -51,6 +52,7 @@ namespace Duello
             var safe = Rect("Safe", u.Root); Stretch(safe); safe.gameObject.AddComponent<SafeArea>();
 
             u.BuildHud(safe); u.BuildMenu(safe); u.BuildLobby(safe); u.BuildPause(safe); u.BuildEnd(safe); u.BuildSettings(safe); u.BuildShop(safe); u.BuildStore(safe);
+            foreach (var sc in new[] { u.Settings, u.Pause, u.End, u.Lobby, u.Store }) Skin.Grid(sc, 0.9f);
             cgo.AddComponent<Orient>();
             return u;
         }
@@ -89,9 +91,13 @@ namespace Duello
         {
             var r = Rect("Btn " + label, p); Place(r, anchor, pos, size);
             var img = r.gameObject.AddComponent<Image>(); img.sprite = Round; img.type = Image.Type.Sliced; img.color = primary ? Color.white : new Color(1, 1, 1, 0.08f);
-            var o = r.gameObject.AddComponent<Outline>(); o.effectColor = new Color(1, 1, 1, primary ? 0 : 0.5f); o.effectDistance = new Vector2(2, -2);
+            bool skinned = Skin.Get("btn_dark") != null;
+            if (skinned) Skin.Set(img, primary ? "btn_gold" : "btn_dark");
+            else { var o = r.gameObject.AddComponent<Outline>(); o.effectColor = new Color(1, 1, 1, primary ? 0 : 0.5f); o.effectDistance = new Vector2(2, -2); }
             var b = r.gameObject.AddComponent<Button>(); b.targetGraphic = img;
-            var t = Txt("Label", r, label, font, primary ? Color.black : Color.white); Stretch((RectTransform)t.transform);
+            var cb = b.colors; cb.pressedColor = new Color(0.75f, 0.85f, 1f); cb.highlightedColor = Color.white; cb.disabledColor = new Color(0.55f, 0.55f, 0.6f, 0.6f); b.colors = cb;
+            var t = Txt("Label", r, label, font, primary ? DarkInk : Color.white); Stretch((RectTransform)t.transform, 12, 0, 12, 0);
+            b.onClick.AddListener(() => Sfx.Play(label == "GERİ" ? "ui_back" : "ui_click", 0.55f));
             return b;
         }
 
@@ -118,6 +124,7 @@ namespace Duello
         {
             var r = Rect("Field", p); Place(r, anchor, pos, size);
             var img = r.gameObject.AddComponent<Image>(); img.sprite = Round; img.type = Image.Type.Sliced; img.color = new Color(1, 1, 1, 0.1f);
+            Skin.Set(img, "card");
             var f = r.gameObject.AddComponent<InputField>();
             var t = Txt("Text", r, "", 38, Color.white, TextAnchor.MiddleCenter, FontStyle.Normal); Stretch((RectTransform)t.transform, 20, 0, 20, 0); t.raycastTarget = false;
             var ph = Txt("Placeholder", r, placeholder, 38, Dim, TextAnchor.MiddleCenter, FontStyle.Normal); Stretch((RectTransform)ph.transform, 20, 0, 20, 0);
@@ -224,15 +231,32 @@ namespace Duello
 
             // mağaza tuşu ve altın
             ShopBtn = Btn("CEPHANELİK", Menu, new Vector2(0, 1), new Vector2(170, -80), new Vector2(290, 90), false, 30);
-            ShopBtn.GetComponent<Image>().color = new Color(1f, 1f, 1f, 0.14f);
+            Skin.Icon((RectTransform)ShopBtn.transform, "ic_target", 46, 22);
             StoreBtn = Btn("MAĞAZA", Menu, new Vector2(0, 1), new Vector2(470, -80), new Vector2(270, 90), false, 30);
-            StoreBtn.GetComponent<Image>().color = new Color(1f, 0.83f, 0.25f, 0.9f); StoreBtn.GetComponentInChildren<Text>().color = Color.black;
+            if (Skin.Get("btn_gold") != null) Skin.Set(StoreBtn, "btn_gold", DarkInk);
+            else { StoreBtn.GetComponent<Image>().color = new Color(1f, 0.83f, 0.25f, 0.9f); StoreBtn.GetComponentInChildren<Text>().color = Color.black; }
+            Skin.Icon((RectTransform)StoreBtn.transform, "ic_shoppingCart", 44, 22, true, DarkInk);
             Land(StoreBtn, new Vector2(0, 1), new Vector2(450, -70), new Vector2(250, 85));
             GoldTxt = Txt("Gold", Menu, "", 34, Accent, TextAnchor.MiddleRight); Place(GoldTxt.rectTransform, new Vector2(1, 1), new Vector2(-170, -80), new Vector2(300, 60));
             GoldTxt.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.7f);
             Land(ShopBtn, new Vector2(0, 1), new Vector2(170, -70), new Vector2(290, 85));
             Land(GoldTxt, new Vector2(0, 1), new Vector2(740, -70), new Vector2(300, 60));
             GoldTxt.alignment = TextAnchor.MiddleLeft;
+            CoinBadge(GoldTxt);
+            Skin.Icon((RectTransform)SetBtn.transform, "ic_gear", 46, 20);
+            Skin.Icon((RectTransform)Solo.transform, "ic_singleplayer", 60, 40, false, DarkInk);
+            Skin.Icon((RectTransform)Range.transform, "ic_target", 56, 40, false);
+            Skin.Icon((RectTransform)Create.transform, "ic_multiplayer", 46, 20);
+        }
+
+        /// <summary>Altın yazısının soluna sikke ikonu (yazı sağa ya da sola hizalı olabilir).</summary>
+        static void CoinBadge(Text t)
+        {
+            var s = Skin.Get("ic_coin"); if (s == null) return;
+            var r = new GameObject("Coin", typeof(RectTransform)).GetComponent<RectTransform>();
+            r.SetParent(t.transform, false); r.sizeDelta = new Vector2(t.fontSize * 1.25f, t.fontSize * 1.25f);
+            var img = r.gameObject.AddComponent<Image>(); img.sprite = s; img.raycastTarget = false;
+            t.gameObject.AddComponent<CoinFollow>().Coin = r;
         }
 
         // ---------- CEPHANELİK: silahlar (kilit / satın al / seç), özellikler ve kaplamalar ----------
@@ -244,23 +268,30 @@ namespace Duello
             var t = Txt("T", Shop, "CEPHANELİK", 60, Color.white); Place(t.rectTransform, C, new Vector2(-230, 150), new Vector2(560, 90));
             ShopGold = Txt("Gold", Shop, "", 34, Accent, TextAnchor.MiddleRight); Place(ShopGold.rectTransform, C, new Vector2(170, 150), new Vector2(300, 60));
             BuyGoldBtn = Btn("+", Shop, C, new Vector2(385, 150), new Vector2(90, 80), false, 50);
-            BuyGoldBtn.GetComponent<Image>().color = new Color(1f, 0.83f, 0.25f, 0.95f); BuyGoldBtn.GetComponentInChildren<Text>().color = Color.black;
+            if (Skin.Get("btn_gold") != null) Skin.Set(BuyGoldBtn, "btn_gold", DarkInk);
+            else { BuyGoldBtn.GetComponent<Image>().color = new Color(1f, 0.83f, 0.25f, 0.95f); BuyGoldBtn.GetComponentInChildren<Text>().color = Color.black; }
+            CoinBadge(ShopGold);
             // silah kartları
             for (int i = 0; i < 4; i++)
             {
                 var b = Btn("", Shop, C, new Vector2(-375 + i * 250, 40), new Vector2(240, 120), false, 26); ShopGuns[i] = b;
+                var lk = Skin.Icon((RectTransform)b.transform, "ic_locked", 30, 0, false, new Color(1f, 0.83f, 0.3f));
+                if (lk) { var lr2 = lk.rectTransform; lr2.anchorMin = lr2.anchorMax = new Vector2(1, 1); lr2.pivot = new Vector2(1, 1); lr2.anchoredPosition = new Vector2(-12, -10); }
+                ShopLocks[i] = lk;
                 var lab = b.GetComponentInChildren<Text>(); lab.supportRichText = true; lab.lineSpacing = 0.9f;
             }
             // özellik çubukları
             string[] sl = { "HASAR", "ATIŞ HIZI", "ŞARJÖR", "DOLUM", "İSABET" };
             StatBars = new Image[sl.Length]; StatVals = new Text[sl.Length];
             var statRoot = Rect("Stats", Shop); Place(statRoot, C, new Vector2(0, -175), new Vector2(980, 250));
+            var statPanel = Img("Panel", statRoot, Color.white); Skin.Set(statPanel, "panel"); var sp = statPanel.rectTransform; sp.anchorMin = Vector2.zero; sp.anchorMax = Vector2.one; sp.offsetMin = new Vector2(-30, -22); sp.offsetMax = new Vector2(30, 22);
+            if (statPanel.sprite == null) statPanel.color = Color.clear;
             for (int i = 0; i < sl.Length; i++)
             {
                 float y = 100 - i * 50;
                 var l = Txt("L", statRoot, sl[i], 24, Dim, TextAnchor.MiddleLeft); Place(l.rectTransform, C, new Vector2(-370, y), new Vector2(220, 40));
-                var back = Img("bar", statRoot, new Color(1, 1, 1, 0.12f)); Place(back.rectTransform, C, new Vector2(40, y), new Vector2(560, 14));
-                var fill = Img("fill", back.transform, new Color(0.35f, 0.85f, 1f)); var fr = fill.rectTransform; fr.anchorMin = Vector2.zero; fr.anchorMax = new Vector2(0.5f, 1); fr.offsetMin = fr.offsetMax = Vector2.zero;
+                var back = Img("bar", statRoot, new Color(1, 1, 1, 0.12f)); Place(back.rectTransform, C, new Vector2(40, y), new Vector2(560, 16)); Skin.Set(back, "bar_bg");
+                var fill = Img("fill", back.transform, new Color(0.35f, 0.85f, 1f)); Skin.Set(fill, "bar_fill"); var fr = fill.rectTransform; fr.anchorMin = Vector2.zero; fr.anchorMax = new Vector2(0.5f, 1); fr.offsetMin = fr.offsetMax = Vector2.zero;
                 StatBars[i] = fill;
                 StatVals[i] = Txt("V", statRoot, "", 26, Color.white, TextAnchor.MiddleRight); Place(StatVals[i].rectTransform, C, new Vector2(400, y), new Vector2(180, 40));
             }
@@ -300,6 +331,7 @@ namespace Duello
         }
 
         // ---------- MAĞAZA: altın paketleri ve silah paketleri ----------
+        static readonly string[] PackIcons = { "ic_coin", "ic_coins2", "ic_coins3", "ic_coins4", "ic_chest" };
         void BuildStore(RectTransform root)
         {
             Store = Rect("Store", root); Stretch(Store);
@@ -307,14 +339,19 @@ namespace Duello
             var glow = Img("glow", Store, new Color(0.15f, 0.3f, 0.75f, 0.35f)); var gr = glow.rectTransform; gr.anchorMin = new Vector2(0, 0.55f); gr.anchorMax = Vector2.one; gr.offsetMin = gr.offsetMax = Vector2.zero;
             var C = new Vector2(0.5f, 0.5f);
             var t = Txt("T", Store, "MAĞAZA", 64, Color.white); Place(t.rectTransform, C, new Vector2(-190, 760), new Vector2(460, 90));
-            StoreGold = Txt("Gold", Store, "", 36, Accent, TextAnchor.MiddleRight); Place(StoreGold.rectTransform, C, new Vector2(220, 760), new Vector2(380, 60));
+            StoreGold = Txt("Gold", Store, "", 36, Accent, TextAnchor.MiddleRight); CoinBadge(StoreGold); Place(StoreGold.rectTransform, C, new Vector2(220, 760), new Vector2(380, 60));
             var kt = Txt("KT", Store, "SİLAH PAKETLERİ", 28, Dim, TextAnchor.MiddleLeft); Place(kt.rectTransform, C, new Vector2(-190, 660), new Vector2(460, 40));
             KitBtns = new Button[2];
             for (int i = 0; i < 2; i++)
             {
                 var b = Btn("", Store, C, new Vector2(0, 545 - i * 215), new Vector2(860, 195), i == 1, 30); KitBtns[i] = b;
                 var lab = b.GetComponentInChildren<Text>(); lab.supportRichText = true; lab.lineSpacing = 0.95f;
-                if (i == 1) { b.GetComponent<Image>().color = new Color(1f, 0.78f, 0.25f); lab.color = Color.black; }
+                if (Skin.Get("btn_blue") != null)
+                {
+                    Skin.Set(b, i == 1 ? "btn_gold" : "btn_blue", i == 1 ? DarkInk : Color.white);
+                    Skin.Icon((RectTransform)b.transform, i == 1 ? "ic_trophy" : "ic_star", 96, 34, true, i == 1 ? DarkInk : Color.white);
+                }
+                else if (i == 1) { b.GetComponent<Image>().color = new Color(1f, 0.78f, 0.25f); lab.color = Color.black; }
                 else b.GetComponent<Image>().color = new Color(0.16f, 0.3f, 0.6f, 0.95f);
             }
             var pt = Txt("PT", Store, "ALTIN", 28, Dim, TextAnchor.MiddleLeft); Place(pt.rectTransform, C, new Vector2(-190, 210), new Vector2(460, 40));
@@ -324,6 +361,7 @@ namespace Duello
                 int col = i % 2, row = i / 2; float x = PackBtns.Length % 2 == 1 && i == PackBtns.Length - 1 ? 0 : (col == 0 ? -218 : 218);
                 var b = Btn("", Store, C, new Vector2(x, 105 - row * 175), new Vector2(i == PackBtns.Length - 1 && PackBtns.Length % 2 == 1 ? 860 : 424, 160), false, 30); PackBtns[i] = b;
                 b.GetComponent<Image>().color = new Color(0.13f, 0.2f, 0.36f, 0.95f);
+                if (Skin.Get("card") != null) { Skin.Set(b.GetComponent<Image>(), i == PackBtns.Length - 1 ? "card_gold" : "card"); Skin.Icon((RectTransform)b.transform, PackIcons[Mathf.Min(i, PackIcons.Length - 1)], 104, 18); }
                 var lab = b.GetComponentInChildren<Text>(); lab.supportRichText = true; lab.lineSpacing = 0.95f;
             }
             RestoreBtn = Btn("SATIN ALIMLARI GERİ YÜKLE", Store, C, new Vector2(0, -470), new Vector2(860, 90), false, 26);
@@ -469,6 +507,8 @@ namespace Duello
             Settings = Rect("Settings", root); Stretch(Settings);
             var bg = Img("bg", Settings, new Color(0.03f, 0.03f, 0.04f, 0.96f)); Stretch(bg.rectTransform); bg.raycastTarget = true;
             var C = new Vector2(0.5f, 0.5f);
+            var pan = Img("Panel", Settings, Color.clear); Skin.Set(pan, "panel");
+            Place(pan.rectTransform, C, new Vector2(0, 15), new Vector2(900, 740));
             var t = Txt("T", Settings, "AYARLAR", 70, Color.white); Place(t.rectTransform, C, new Vector2(0, 520), new Vector2(900, 100));
             var vl = Txt("VL", Settings, "SES", 34, Dim); Place(vl.rectTransform, C, new Vector2(0, 330), new Vector2(700, 50));
             Volume = MakeSlider(Settings, C, new Vector2(0, 260), new Vector2(700, 60));
@@ -481,6 +521,7 @@ namespace Duello
             SetRestoreBtn = Btn("GERİ YÜKLE", Settings, C, new Vector2(290, -400), new Vector2(270, 80), false, 24);
             SetBack = Btn("GERİ", Settings, C, new Vector2(0, -530), new Vector2(500, 120), true);
 
+            Land(pan, C, new Vector2(0, 145), new Vector2(1420, 410));
             Land(t, C, new Vector2(0, 420));
             Land(vl, C, new Vector2(0, 300));
             Land(Volume, C, new Vector2(0, 240));
@@ -511,11 +552,12 @@ namespace Duello
         static Toggle MakeToggle(Transform p, string label, Vector2 a, Vector2 pos)
         {
             var r = Rect("Toggle", p); Place(r, a, pos, new Vector2(700, 100));
-            var box = Img("Box", r, new Color(1, 1, 1, 0.15f), Round); box.type = Image.Type.Sliced; box.raycastTarget = true;
+            var box = Img("Box", r, new Color(1, 1, 1, 0.15f), Round); box.type = Image.Type.Sliced; box.raycastTarget = true; Skin.Set(box, "box");
             box.rectTransform.anchorMin = box.rectTransform.anchorMax = new Vector2(0, 0.5f); box.rectTransform.sizeDelta = new Vector2(90, 90); box.rectTransform.anchoredPosition = new Vector2(45, 0);
-            var check = Img("Check", box.rectTransform, Accent, Round); check.type = Image.Type.Sliced; check.rectTransform.anchorMin = Vector2.zero; check.rectTransform.anchorMax = Vector2.one; check.rectTransform.offsetMin = new Vector2(14, 14); check.rectTransform.offsetMax = new Vector2(-14, -14);
+            var check = Img("Check", box.rectTransform, Accent, Round); check.type = Image.Type.Sliced; Skin.Set(check, "box_on"); check.rectTransform.anchorMin = Vector2.zero; check.rectTransform.anchorMax = Vector2.one; check.rectTransform.offsetMin = new Vector2(14, 14); check.rectTransform.offsetMax = new Vector2(-14, -14);
             var t = Txt("L", r, label, 38, Color.white, TextAnchor.MiddleLeft); var tr = t.rectTransform; tr.anchorMin = new Vector2(0, 0); tr.anchorMax = Vector2.one; tr.offsetMin = new Vector2(130, 0); tr.offsetMax = Vector2.zero;
             var tg = r.gameObject.AddComponent<Toggle>(); tg.targetGraphic = box; tg.graphic = check;
+            tg.onValueChanged.AddListener(_ => Sfx.Play("ui_toggle", 0.5f));
             return tg;
         }
 
@@ -597,6 +639,25 @@ namespace Duello
             var min = m_Last.position; var max = m_Last.position + m_Last.size;
             min.x /= Screen.width; min.y /= Screen.height; max.x /= Screen.width; max.y /= Screen.height;
             m_R.anchorMin = min; m_R.anchorMax = max; m_R.offsetMin = m_R.offsetMax = Vector2.zero;
+        }
+    }
+
+    /// <summary>Altın yazısının hemen soluna sikke ikonunu taşır (yazı uzunluğu ve hizası değişse de).</summary>
+    public class CoinFollow : MonoBehaviour
+    {
+        public RectTransform Coin; Text m_T;
+        void LateUpdate()
+        {
+            if (!Coin) return;
+            m_T ??= GetComponent<Text>();
+            var r = (RectTransform)transform; float w = Mathf.Min(m_T.preferredWidth, r.rect.width), sz = Coin.sizeDelta.x;
+            Coin.gameObject.SetActive(m_T.text.Length > 0);
+            Coin.anchorMin = Coin.anchorMax = new Vector2(0.5f, 0.5f);
+            var a = m_T.alignment; float x;
+            if (a == TextAnchor.MiddleLeft || a == TextAnchor.UpperLeft || a == TextAnchor.LowerLeft) { x = -r.rect.width * 0.5f - sz * 0.5f - 6; }
+            else if (a == TextAnchor.MiddleRight || a == TextAnchor.UpperRight || a == TextAnchor.LowerRight) x = r.rect.width * 0.5f - w - sz * 0.5f - 8;
+            else x = -w * 0.5f - sz * 0.5f - 8;
+            Coin.anchoredPosition = new Vector2(x, 0);
         }
     }
 }

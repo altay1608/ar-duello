@@ -80,7 +80,7 @@ namespace Duello
                 else foreach (var p in Packs) if (p.id == id) Economy.AddGold(p.gold);
             }
             s_C.ConfirmPurchase(order);
-            Message = "Teşekkürler! Satın alma tamamlandı.";
+            Message = "Teşekkürler! Satın alma tamamlandı."; Sfx.Play("ui_buy", 0.9f);
             Changed?.Invoke();
         }
 

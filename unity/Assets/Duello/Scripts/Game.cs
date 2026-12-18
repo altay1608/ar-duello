@@ -154,7 +154,8 @@ namespace Duello
         int m_ShopGun; string m_ShopSkin = "std"; bool m_StoreFromShop;
         void RenderGold()
         {
-            m_Ui.GoldTxt.text = $"ALTIN  {Economy.Gold:N0}"; m_Ui.ShopGold.text = $"ALTIN  {Economy.Gold:N0}"; m_Ui.StoreGold.text = $"ALTIN  {Economy.Gold:N0}";
+            var g = Skin.Get("ic_coin") != null ? $"{Economy.Gold:N0}" : $"ALTIN  {Economy.Gold:N0}";
+            m_Ui.GoldTxt.text = g; m_Ui.ShopGold.text = g; m_Ui.StoreGold.text = g;
         }
         void OpenShop()
         {
@@ -187,7 +188,9 @@ namespace Duello
                 var rc = ColorUtility.ToHtmlStringRGB(Economy.RarityColor(k));
                 string state = k == Economy.Selected ? "<color=#7dff8a>✓ SEÇİLİ</color>" : own ? "<color=#ffffffaa>SENİN</color>" : $"<color=#ffd440>KİLİTLİ · {Economy.WeaponPrice(k):N0}</color>";
                 u.ShopGuns[i].GetComponentInChildren<Text>().text = $"<b>{Economy.Guns[i].name}</b>\n<size=18><color=#{rc}>{Economy.Rarity(k)}</color></size>\n<size=18>{state}</size>";
-                u.ShopGuns[i].GetComponent<Image>().color = on ? new Color(Economy.RarityColor(k).r, Economy.RarityColor(k).g, Economy.RarityColor(k).b, 0.45f) : new Color(1, 1, 1, own ? 0.1f : 0.05f);
+                if (Skin.Get("card_sel") != null) Skin.Set(u.ShopGuns[i].GetComponent<Image>(), on ? "card_sel" : "card", own ? Color.white : new Color(0.8f, 0.8f, 0.85f, 0.85f));
+                else u.ShopGuns[i].GetComponent<Image>().color = on ? new Color(Economy.RarityColor(k).r, Economy.RarityColor(k).g, Economy.RarityColor(k).b, 0.45f) : new Color(1, 1, 1, own ? 0.1f : 0.05f);
+                if (u.ShopLocks[i]) u.ShopLocks[i].gameObject.SetActive(!own);
             }
             var st = Stats(Weapons.Get(gun));
             for (int i = 0; i < st.Length; i++) { var r = u.StatBars[i].rectTransform; r.anchorMax = new Vector2(Mathf.Max(0.04f, st[i].v), 1); u.StatVals[i].text = st[i].s; }
@@ -200,7 +203,8 @@ namespace Duello
                 var state = s.Id == eq ? "<color=#7dff8a>TAKILI</color>" : own ? "<color=#ffffffaa>SENİN</color>" : $"<color=#ffd440>{s.Price:N0}</color>";
                 u.ShopSkins[i].GetComponentInChildren<Text>().text = s.Name + "\n" + state;
                 u.ShopSwatch[i].color = Swatch(s.Id);
-                u.ShopSkins[i].GetComponent<Image>().color = s.Id == m_ShopSkin ? new Color(1f, 0.83f, 0.25f, 0.35f) : new Color(1, 1, 1, 0.08f);
+                if (Skin.Get("card_gold") != null) Skin.Set(u.ShopSkins[i].GetComponent<Image>(), s.Id == m_ShopSkin ? "card_gold" : "card");
+                else u.ShopSkins[i].GetComponent<Image>().color = s.Id == m_ShopSkin ? new Color(1f, 0.83f, 0.25f, 0.35f) : new Color(1, 1, 1, 0.08f);
             }
             var lab = u.ShopAction.GetComponentInChildren<Text>();
             if (!owned)
@@ -230,13 +234,13 @@ namespace Duello
             var gun = Economy.Guns[m_ShopGun].key; var s = Economy.Get(m_ShopSkin);
             if (!Economy.OwnsWeapon(gun))
             {
-                if (!Economy.BuyWeapon(gun)) { m_Ui.ShopMsg.text = $"{Economy.WeaponPrice(gun) - Economy.Gold:N0} altın eksik."; OpenStore(true); return; }
-                Sfx.Play("shell_in", 1f); Economy.Selected = gun; Toast(Economy.Guns[m_ShopGun].name + " AÇILDI", 1.2f);
+                if (!Economy.BuyWeapon(gun)) { m_Ui.ShopMsg.text = $"{Economy.WeaponPrice(gun) - Economy.Gold:N0} altın eksik."; Sfx.Play("ui_error", 0.6f); OpenStore(true); return; }
+                Sfx.Play("ui_buy", 0.8f); Economy.Selected = gun; Toast(Economy.Guns[m_ShopGun].name + " AÇILDI", 1.2f);
             }
             else if (!Economy.Owns(s.Id))
             {
-                if (!Economy.Buy(s.Id)) { m_Ui.ShopMsg.text = $"{s.Price - Economy.Gold:N0} altın eksik."; OpenStore(true); return; }
-                Sfx.Play("shell_in", 1f); Economy.Equip(gun, s.Id);
+                if (!Economy.Buy(s.Id)) { m_Ui.ShopMsg.text = $"{s.Price - Economy.Gold:N0} altın eksik."; Sfx.Play("ui_error", 0.6f); OpenStore(true); return; }
+                Sfx.Play("ui_buy", 0.8f); Economy.Equip(gun, s.Id);
             }
             else if (s.Id != Economy.Equipped(gun)) { Economy.Equip(gun, s.Id); Sfx.Play("weapon_change", 1f); }
             else { Economy.Selected = gun; Sfx.Play("weapon_change", 1f); }
@@ -244,7 +248,7 @@ namespace Duello
         }
 
         // ---------- mağaza ----------
-        void OpenStore(bool fromShop) { m_StoreFromShop = fromShop; Iap.Refresh(); m_Ui.ShowOnly(m_Ui.Store); RenderStore(); }
+        void OpenStore(bool fromShop) { m_StoreFromShop = fromShop; Iap.Refresh(); Sfx.Play("ui_open", 0.5f); m_Ui.ShowOnly(m_Ui.Store); RenderStore(); }
         void CloseStore() { m_Ui.ShopMsg.text = ""; if (m_StoreFromShop) { m_Ui.ShowOnly(m_Ui.Shop); RenderShop(); } else { m_Ui.ShowOnly(m_Ui.Menu); RenderGold(); } }
         void RenderStore()
         {
