@@ -227,6 +227,25 @@ namespace Duello.EditorTools
             Debug.Log("[Duello] iOS Info.plist: Player Accounts URL şeması eklendi (" + host + ")");
         }
 
+        // "Apple ile Giriş" yetkisi: entitlements dosyası + AuthenticationServices çerçevesi.
+        // App ID'de de aynı yetki açık olmalı; Codemagic profili ona göre yeniler.
+        static void AddAppleSignIn(string path)
+        {
+#if UNITY_IOS
+            var projPath = UnityEditor.iOS.Xcode.PBXProject.GetPBXProjectPath(path);
+            var proj = new UnityEditor.iOS.Xcode.PBXProject(); proj.ReadFromFile(projPath);
+            var mgr = new UnityEditor.iOS.Xcode.ProjectCapabilityManager(projPath, "Unity-iPhone/Duello.entitlements", null, proj.GetUnityMainTargetGuid());
+            mgr.AddSignInWithApple();
+            mgr.WriteToFile();
+            proj = new UnityEditor.iOS.Xcode.PBXProject(); proj.ReadFromFile(projPath);
+            proj.AddFrameworkToProject(proj.GetUnityFrameworkTargetGuid(), "AuthenticationServices.framework", true);
+            proj.WriteToFile(projPath);
+            Debug.Log("[Duello] iOS: Apple ile Giriş yetkisi eklendi");
+#else
+            Debug.LogWarning("[Duello] Apple ile Giriş eklenemedi: editör iOS'ta değil (önce sw-ios)");
+#endif
+        }
+
         static void Build(BuildTarget target, string path, bool aab)
         {
             if (EditorUserBuildSettings.activeBuildTarget != target)
@@ -236,7 +255,7 @@ namespace Duello.EditorTools
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
             var opts = new BuildPlayerOptions { scenes = new[] { Scene }, locationPathName = path, target = target, options = BuildOptions.None };
             var r = BuildPipeline.BuildPlayer(opts);
-            if (target == BuildTarget.iOS && r.summary.result == BuildResult.Succeeded) PatchIosPlist(path);
+            if (target == BuildTarget.iOS && r.summary.result == BuildResult.Succeeded) { PatchIosPlist(path); AddAppleSignIn(path); }
             var msg = $"[Duello] Derleme {target}: {r.summary.result} · {r.summary.totalSize / 1048576f:F1} MB · {r.summary.totalErrors} hata · {path}";
             if (r.summary.result == BuildResult.Succeeded) Debug.Log(msg); else Debug.LogError(msg);
             if (Application.isBatchMode) EditorApplication.Exit(r.summary.result == BuildResult.Succeeded ? 0 : 1);

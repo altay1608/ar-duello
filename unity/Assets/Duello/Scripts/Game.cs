@@ -147,7 +147,8 @@ namespace Duello
             // hesap
             u.AccBtn.onClick.AddListener(() => { m_AccFrom = u.Settings.gameObject.activeSelf ? u.Settings : u.Menu; m_DelArm = -10; u.ShowOnly(u.AccountScr); RenderAccount(); });
             u.AccBack.onClick.AddListener(() => { u.ShowOnly(m_AccFrom ? m_AccFrom : u.Menu); RenderProfile(); RenderGold(); });
-            u.AccSignIn.onClick.AddListener(() => { if (Account.Linked) Account.SignOut(); else Account.SignIn(); });
+            u.AccSignIn.onClick.AddListener(() => { if (Account.Linked) Account.SignOut(); else Account.SignInNative(); });
+            u.AccOther.onClick.AddListener(Account.SignIn);
             u.AccPortal.onClick.AddListener(Account.OpenPortal);
             u.AccDelete.onClick.AddListener(() =>
             {
@@ -325,10 +326,12 @@ namespace Duello
                 var ico = u.AccBtn.transform.Find("Icon"); if (ico) ico.GetComponent<UnityEngine.UI.Image>().color = ink;
             }
             u.AccMsg.text = Account.Message;
-            u.AccSignIn.GetComponentInChildren<Text>().text = Account.Linked ? "ÇIKIŞ YAP" : "GOOGLE / APPLE İLE GİRİŞ";
+            u.AccSignIn.GetComponentInChildren<Text>().text = Account.Linked ? "ÇIKIŞ YAP" : Account.NativeAvailable ? Account.NativeLabel : "GOOGLE / APPLE İLE GİRİŞ";
+            u.AccOther.gameObject.SetActive(!Account.Linked && Account.NativeAvailable);
+            u.AccOther.interactable = Account.Ready && !Account.Busy;
             Skin.Set(u.AccSignIn, Account.Linked ? "btn_dark" : "btn_gold", Account.Linked ? Color.white : Ui.DarkInk);
             u.AccSignIn.interactable = Account.Ready && !Account.Busy;
-            u.AccPortal.gameObject.SetActive(Account.Linked);
+            u.AccPortal.gameObject.SetActive(Account.UnityLinked);
             bool armed = Time.unscaledTime - m_DelArm <= 5f;
             u.AccDelete.GetComponentInChildren<Text>().text = armed ? "EMİN MİSİN? SİL" : "HESABI SİL";
             u.AccDelete.interactable = Account.Ready && !Account.Busy;

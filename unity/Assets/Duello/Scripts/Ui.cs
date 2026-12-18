@@ -22,7 +22,7 @@ namespace Duello
         public static readonly Color Accent = new(1f, 0.83f, 0.25f), Red = new(1f, 0.25f, 0.2f), Dim = new(1, 1, 1, 0.55f), Panel = new(0, 0, 0, 0.55f);
 
         public RectTransform Root, Menu, Lobby, Hud, Pause, End, Settings, Shop, Store, AccountScr;
-        public Text AccStatus, AccMsg, AccBtnLabel; public Button AccBtn, AccSignIn, AccDelete, AccBack, AccPortal;
+        public Text AccStatus, AccMsg, AccBtnLabel; public Button AccBtn, AccSignIn, AccOther, AccDelete, AccBack, AccPortal;
         // mağaza
         public Text GoldTxt, ShopGold, ShopName, ShopMsg, SkinTitle, StoreGold, StoreMsg; public Button ShopBtn, StoreBtn, ShopAction, ShopBack, BuyGoldBtn, StoreBack, RestoreBtn; public Button[] KitBtns, PackBtns; public Image[] StatBars; public Image[] ShopLocks = new Image[4]; public Text[] StatVals; public Button[] ShopGuns = new Button[4], ShopSkins; public Image[] ShopSwatch;
         // menü
@@ -529,23 +529,25 @@ namespace Duello
             AccStatus = Txt("Status", AccountScr, "", 36, Accent); Place(AccStatus.rectTransform, C, new Vector2(0, 260), new Vector2(820, 90));
             var info = Txt("Info", AccountScr, "Giriş yapınca altının, silahların ve kaplamaların hesabına kaydedilir. Telefon değişse ya da oyunu silip yeniden kursan da kaybolmaz.\n\nApple, Google ya da e-posta ile giriş yapabilirsin.", 28, new Color(1, 1, 1, 0.85f), TextAnchor.MiddleCenter, FontStyle.Normal);
             Place(info.rectTransform, C, new Vector2(0, 110), new Vector2(800, 220));
-            AccSignIn = Btn("GOOGLE / APPLE İLE GİRİŞ", AccountScr, C, new Vector2(0, -90), new Vector2(760, 130), true, 36);
-            AccPortal = Btn("HESAP AYARLARI", AccountScr, C, new Vector2(-185, -240), new Vector2(350, 95), false, 26);
-            AccDelete = Btn("HESABI SİL", AccountScr, C, new Vector2(185, -240), new Vector2(350, 95), false, 26);
+            AccSignIn = Btn("GİRİŞ YAP", AccountScr, C, new Vector2(0, -60), new Vector2(760, 130), true, 36);
+            AccOther = Btn("DİĞER SEÇENEKLER (GOOGLE / E-POSTA)", AccountScr, C, new Vector2(0, -200), new Vector2(760, 95), false, 26);
+            AccPortal = Btn("HESAP AYARLARI", AccountScr, C, new Vector2(-185, -330), new Vector2(350, 95), false, 26);
+            AccDelete = Btn("HESABI SİL", AccountScr, C, new Vector2(185, -330), new Vector2(350, 95), false, 26);
             if (Skin.Get("btn_red") != null) Skin.Set(AccDelete, "btn_red", Color.white);
-            AccMsg = Txt("Msg", AccountScr, "", 28, Accent); Place(AccMsg.rectTransform, C, new Vector2(0, -370), new Vector2(860, 80));
-            AccBack = Btn("GERİ", AccountScr, C, new Vector2(0, -520), new Vector2(500, 120), false);
+            AccMsg = Txt("Msg", AccountScr, "", 28, Accent); Place(AccMsg.rectTransform, C, new Vector2(0, -440), new Vector2(860, 80));
+            AccBack = Btn("GERİ", AccountScr, C, new Vector2(0, -580), new Vector2(500, 120), false);
 
             Land(pan, C, new Vector2(0, 30), new Vector2(1500, 720));
             Land(t, C, new Vector2(0, 450));
             Land(ic, C, new Vector2(-520, 200), new Vector2(150, 150));
             Land(AccStatus, C, new Vector2(-520, 80), new Vector2(580, 100));
             Land(info, C, new Vector2(-520, -120), new Vector2(580, 260));
-            Land(AccSignIn, C, new Vector2(330, 200), new Vector2(720, 130));
-            Land(AccPortal, C, new Vector2(145, 50), new Vector2(350, 95));
-            Land(AccDelete, C, new Vector2(515, 50), new Vector2(350, 95));
-            Land(AccMsg, C, new Vector2(330, -70), new Vector2(760, 80));
-            Land(AccBack, C, new Vector2(330, -220), new Vector2(460, 115));
+            Land(AccSignIn, C, new Vector2(330, 235), new Vector2(720, 120));
+            Land(AccOther, C, new Vector2(330, 115), new Vector2(720, 90));
+            Land(AccPortal, C, new Vector2(145, 5), new Vector2(350, 95));
+            Land(AccDelete, C, new Vector2(515, 5), new Vector2(350, 95));
+            Land(AccMsg, C, new Vector2(330, -100), new Vector2(760, 80));
+            Land(AccBack, C, new Vector2(330, -225), new Vector2(460, 110));
         }
 
         void BuildSettings(RectTransform root)

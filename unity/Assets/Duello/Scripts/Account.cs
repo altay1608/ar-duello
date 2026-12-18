@@ -1,4 +1,5 @@
-// Oyuncu hesabı: Unity Authentication + Unity Player Accounts (Apple / Google / e-posta ile giriş) + Cloud Save.
+// Oyuncu hesabı: Unity Authentication + telefonun kendi girişi (iPhone: Apple, Android: Google Play Games)
+// + yedek olarak Unity Player Accounts (Google / e-posta) + Cloud Save.
 // Açılışta oyuncu sessizce anonim oturum açar (ilerleme sunucuya da yazılır); "Giriş yap" Unity Player Accounts
 // sayfasını açar, hesap bu oyuncuya bağlanır. Hesap başka cihazda/eski kurulumda kullanılmışsa o oyuncuya geçilir
 // ve iki taraftaki ilerleme birleştirilir (sahip olunanların birleşimi, altının büyüğü).
@@ -48,11 +49,126 @@ namespace Duello
             Raise();
         }
 
+        /// <summary>Unity Player Accounts bağlı mı (hesap ayarları sayfası yalnız onda var).</summary>
+        public static bool UnityLinked { get; private set; }
+
         static void RefreshLinked()
         {
             var info = AuthenticationService.Instance.PlayerInfo;
-            Linked = false;
-            if (info?.Identities != null) foreach (var id in info.Identities) if (id.TypeId == "unity") Linked = true;
+            Linked = UnityLinked = false;
+            if (info?.Identities != null)
+                foreach (var id in info.Identities)
+                {
+                    if (string.IsNullOrEmpty(id.TypeId) || id.TypeId == "anonymous") continue;
+                    Linked = true; if (id.TypeId == "unity") UnityLinked = true;
+                }
+        }
+
+        // ---------- telefonun kendi girişi (iPhone: Apple, Android: Google Play Games) ----------
+        public static bool NativeAvailable
+        {
+            get
+            {
+#if UNITY_IOS && !UNITY_EDITOR
+                return AppleAuth.AppleAuthManager.IsCurrentPlatformSupported;
+#elif UNITY_ANDROID && !UNITY_EDITOR && DUELLO_GPGS
+                return true;
+#else
+                return false;
+#endif
+            }
+        }
+
+        public static string NativeLabel =>
+#if UNITY_IOS
+            "APPLE İLE GİRİŞ YAP";
+#else
+            "GOOGLE İLE GİRİŞ YAP";
+#endif
+
+        /// <summary>Ana giriş düğmesi: telefonun kendi hesap penceresini açar (yoksa Unity sayfası).</summary>
+        public static void SignInNative()
+        {
+            if (Busy) return;
+            if (!NativeAvailable) { SignIn(); return; }
+            Busy = true; Message = ""; Raise();
+#if UNITY_IOS && !UNITY_EDITOR
+            AppleLogin();
+#elif UNITY_ANDROID && !UNITY_EDITOR && DUELLO_GPGS
+            PlayGamesLogin();
+#endif
+        }
+
+#if UNITY_IOS && !UNITY_EDITOR
+        static AppleAuth.IAppleAuthManager s_Apple;
+        static void AppleLogin()
+        {
+            try
+            {
+                s_Apple ??= new AppleAuth.AppleAuthManager(new AppleAuth.Native.PayloadDeserializer());
+                var args = new AppleAuth.AppleAuthLoginArgs(AppleAuth.Enums.LoginOptions.IncludeEmail | AppleAuth.Enums.LoginOptions.IncludeFullName);
+                s_Apple.LoginWithAppleId(args, cred =>
+                {
+                    if (cred is AppleAuth.Interfaces.IAppleIDCredential c && c.IdentityToken != null)
+                    {
+                        var tok = System.Text.Encoding.UTF8.GetString(c.IdentityToken, 0, c.IdentityToken.Length);
+                        Complete(a => a.LinkWithAppleAsync(tok), a => a.SignInWithAppleAsync(tok));
+                    }
+                    else Fail("Apple girişi tamamlanmadı.", "kimlik bilgisi yok");
+                }, err => Fail("Apple girişi iptal edildi.", err?.LocalizedDescription));
+            }
+            catch (Exception e) { Fail("Apple girişi açılamadı.", e.Message); }
+        }
+#endif
+
+#if UNITY_ANDROID && !UNITY_EDITOR && DUELLO_GPGS
+        static void PlayGamesLogin()
+        {
+            try
+            {
+                GooglePlayGames.PlayGamesPlatform.Activate();
+                GooglePlayGames.PlayGamesPlatform.Instance.ManuallyAuthenticate(status =>
+                {
+                    if (status != GooglePlayGames.BasicApi.SignInStatus.Success) { Fail("Google girişi tamamlanmadı.", status.ToString()); return; }
+                    GooglePlayGames.PlayGamesPlatform.Instance.RequestServerSideAccess(true, code =>
+                    {
+                        if (string.IsNullOrEmpty(code)) { Fail("Google girişi tamamlanmadı.", "sunucu kodu yok"); return; }
+                        Complete(a => a.LinkWithGooglePlayGamesAsync(code), a => a.SignInWithGooglePlayGamesAsync(code));
+                    });
+                });
+            }
+            catch (Exception e) { Fail("Google girişi açılamadı.", e.Message); }
+        }
+#endif
+
+        static void Fail(string msg, string why)
+        {
+            Busy = false; Message = msg; Debug.LogWarning("[Duello] Hesap: " + why); Raise();
+        }
+
+        /// <summary>Misafir oyuncuya kimliği bağlar; kimlik başka oyuncuya bağlıysa o oyuncuya geçip ilerlemeyi birleştirir.</summary>
+        static async void Complete(Func<IAuthenticationService, Task> link, Func<IAuthenticationService, Task> signIn)
+        {
+            var auth = AuthenticationService.Instance;
+            try
+            {
+                if (!auth.IsSignedIn) await signIn(auth);
+                else
+                {
+                    try { await link(auth); }
+                    catch (AuthenticationException e) when (e.ErrorCode == AuthenticationErrorCodes.AccountAlreadyLinked)
+                    {
+                        auth.SignOut(true);
+                        await signIn(auth);
+                    }
+                }
+                RefreshLinked();
+                await Pull(merge: true);
+                await Push();
+                Message = "Hesabın bağlandı. İlerlemen kaydediliyor.";
+            }
+            catch (Exception e) { Message = "Giriş tamamlanamadı."; Debug.LogWarning("[Duello] Hesap: " + e.Message); }
+            Busy = false; Raise();
         }
 
         public static string Status
@@ -80,30 +196,10 @@ namespace Duello
             catch (Exception e) { Busy = false; Message = "Giriş başlatılamadı."; Debug.LogWarning("[Duello] Hesap: " + e.Message); Raise(); }
         }
 
-        static async void OnPlayerAccountSignedIn()
+        static void OnPlayerAccountSignedIn()
         {
             var token = PlayerAccountService.Instance.AccessToken;
-            var auth = AuthenticationService.Instance;
-            try
-            {
-                if (!auth.IsSignedIn) await auth.SignInWithUnityAsync(token);
-                else
-                {
-                    try { await auth.LinkWithUnityAsync(token); }
-                    catch (AuthenticationException e) when (e.ErrorCode == AuthenticationErrorCodes.AccountAlreadyLinked)
-                    {
-                        // bu hesap daha önce başka bir oyuncuya bağlanmış: o oyuncuya geç, yereldekini birleştir
-                        auth.SignOut(true);
-                        await auth.SignInWithUnityAsync(token);
-                    }
-                }
-                RefreshLinked();
-                await Pull(merge: true);
-                await Push();
-                Message = "Hesabın bağlandı. İlerlemen kaydediliyor.";
-            }
-            catch (Exception e) { Message = "Giriş tamamlanamadı."; Debug.LogWarning("[Duello] Hesap: " + e.Message); }
-            Busy = false; Raise();
+            Complete(a => a.LinkWithUnityAsync(token), a => a.SignInWithUnityAsync(token));
         }
 
         public static async void SignOut()
@@ -144,6 +240,9 @@ namespace Duello
         /// <summary>Oyun döngüsünden çağrılır: değişiklikten 3 sn sonra buluta yazar.</summary>
         public static void Tick()
         {
+#if UNITY_IOS && !UNITY_EDITOR
+            s_Apple?.Update();
+#endif
             if (s_Dirty && !s_Saving && Ready && Time.realtimeSinceStartup - s_DirtyAt > 3f) _ = Push();
         }
 
