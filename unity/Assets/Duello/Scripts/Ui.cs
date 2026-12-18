@@ -252,7 +252,7 @@ namespace Duello
             var ai = Skin.Icon((RectTransform)AccBtn.transform, "ic_singleplayer", 40, 0, false, DarkInk);
             if (ai) { var air = ai.rectTransform; air.anchorMin = air.anchorMax = new Vector2(0.5f, 0.68f); air.pivot = new Vector2(0.5f, 0.5f); air.anchoredPosition = Vector2.zero; }
             Land(AccBtn, new Vector2(1, 1), new Vector2(-75, -70), new Vector2(120, 95));
-            ((RectTransform)GoldTxt.transform).GetComponent<Dual>().PPos = new Vector2(-300, -80);
+            ((RectTransform)GoldTxt.transform).GetComponent<Dual>().PPos = new Vector2(-255, -80);
             Skin.Icon((RectTransform)SetBtn.transform, "ic_gear", 46, 20);
             Skin.Icon((RectTransform)Solo.transform, "ic_singleplayer", 60, 40, false, DarkInk);
             Skin.Icon((RectTransform)Range.transform, "ic_target", 56, 40, false);
