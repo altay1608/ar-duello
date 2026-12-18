@@ -568,6 +568,11 @@ namespace Duello
             else if (a[0] == "ar") { var rig = m_Ar.transform.Find("AR Rig"); UnityEngine.Debug.Log($"[Duello] AR {UnityEngine.XR.ARFoundation.ARSession.state} kare {m_Ar.Frames} feed {(m_Ar.Feed ? m_Ar.Feed.Frames : -1)} kök {(rig ? rig.gameObject.activeSelf : false)}"); }
             else if (a[0] == "skin" && a.Length > 1) { m_ShopSkin = a[1]; RenderShop(); }
             else if (a[0] == "store") OpenStore(false);
+            else if (a[0] == "board") OpenBoard();
+            else if (a[0] == "solo") StartSolo();
+            else if (a[0] == "hurt") Hurt(15, false, a.Length > 1 ? float.Parse(a[1], System.Globalization.CultureInfo.InvariantCulture) : 0);
+            else if (a[0] == "shield") UseShield();
+            else if (a[0] == "ehp") m_EHp = m_EMax * 0.4f;
             else if (a[0] == "stage") UnityEngine.Debug.Log("[Duello] sahne " + m_Stage.DebugInfo());
             else if (a[0] == "bundle") { OpenStore(false); OpenBundle(a.Length > 1 ? int.Parse(a[1]) : 1); if (a.Length > 2) { m_BundleSel = int.Parse(a[2]); RenderBundle(); } }
         }
