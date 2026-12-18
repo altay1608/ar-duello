@@ -100,6 +100,9 @@ namespace Duello
             u.SetBtn.onClick.AddListener(() => OpenSettings(u.Menu));
             u.PauseSet.onClick.AddListener(() => OpenSettings(u.Pause));
             u.SetBack.onClick.AddListener(CloseSettings);
+            u.PrivacyBtn.onClick.AddListener(() => Application.OpenURL("https://ar.89-28-202-112.sslip.io/gizlilik.html"));
+            u.SupportBtn.onClick.AddListener(() => Application.OpenURL("https://ar.89-28-202-112.sslip.io/gizlilik.html#destek"));
+            u.SetRestoreBtn.onClick.AddListener(() => { Iap.Restore(); Toast("Satın alımlar kontrol ediliyor…", 1.2f); });
             u.Ready.onClick.AddListener(() => { m_ReadyFlag = !m_ReadyFlag; m_Net.Send("ready", ("v", m_ReadyFlag)); });
             u.Leave.onClick.AddListener(ToMenu);
             u.Fire.Down = () => { m_Firing = true; TryFire(); };
@@ -242,7 +245,7 @@ namespace Duello
 
         // ---------- mağaza ----------
         void OpenStore(bool fromShop) { m_StoreFromShop = fromShop; m_Ui.ShowOnly(m_Ui.Store); RenderStore(); }
-        void CloseStore() { if (m_StoreFromShop) { m_Ui.ShowOnly(m_Ui.Shop); RenderShop(); } else { m_Ui.ShowOnly(m_Ui.Menu); RenderGold(); } }
+        void CloseStore() { m_Ui.ShopMsg.text = ""; if (m_StoreFromShop) { m_Ui.ShowOnly(m_Ui.Shop); RenderShop(); } else { m_Ui.ShowOnly(m_Ui.Menu); RenderGold(); } }
         void RenderStore()
         {
             var u = m_Ui;

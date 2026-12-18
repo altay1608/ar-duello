@@ -32,7 +32,7 @@ namespace Duello
         public Image HpFill, Hurt, White, HitMark, Scope, Threat; public RectTransform Cross;
         public HoldButton Fire, Aim; public Button Reload, Swap, Nade, Flash, PauseBtn;
         // duraklat / bitiş / ayarlar
-        public Button Resume, Quit, Again, EndMenu, SetBack, PauseSet; public Text EndTitle, EndMsg, EndStats; public Slider Volume; public Toggle Vibrate, Bodycam, Shadows, Occl; public Text SetInfo;
+        public Button Resume, Quit, Again, EndMenu, SetBack, PauseSet; public Text EndTitle, EndMsg, EndStats; public Slider Volume; public Toggle Vibrate, Bodycam, Shadows, Occl; public Text SetInfo; public Button PrivacyBtn, SupportBtn, SetRestoreBtn;
 
         public static Ui Build(Transform parent)
         {
@@ -476,7 +476,10 @@ namespace Duello
             Bodycam = MakeToggle(Settings, "VÜCUT KAMERASI", C, new Vector2(0, -30));
             Shadows = MakeToggle(Settings, "GÖLGELER", C, new Vector2(0, -160));
             Occl = MakeToggle(Settings, "DERİNLİK (LIDAR)", C, new Vector2(0, -290));
-            SetBack = Btn("GERİ", Settings, C, new Vector2(0, -480), new Vector2(500, 120), true);
+            PrivacyBtn = Btn("GİZLİLİK", Settings, C, new Vector2(-330, -400), new Vector2(300, 80), false, 24);
+            SupportBtn = Btn("DESTEK", Settings, C, new Vector2(0, -400), new Vector2(300, 80), false, 24);
+            SetRestoreBtn = Btn("SATIN ALIMLARI GERİ YÜKLE", Settings, C, new Vector2(330, -400), new Vector2(300, 80), false, 24);
+            SetBack = Btn("GERİ", Settings, C, new Vector2(0, -530), new Vector2(500, 120), true);
 
             Land(t, C, new Vector2(0, 420));
             Land(vl, C, new Vector2(0, 300));
@@ -485,7 +488,10 @@ namespace Duello
             Land(Bodycam, C, new Vector2(330, 120), new Vector2(600, 100));
             Land(Shadows, C, new Vector2(-330, -10), new Vector2(600, 100));
             Land(Occl, C, new Vector2(330, -10), new Vector2(600, 100));
-            Land(SetBack, C, new Vector2(0, -200));
+            Land(PrivacyBtn, C, new Vector2(-440, -110), new Vector2(400, 75));
+            Land(SupportBtn, C, new Vector2(0, -110), new Vector2(400, 75));
+            Land(SetRestoreBtn, C, new Vector2(440, -110), new Vector2(400, 75));
+            Land(SetBack, C, new Vector2(0, -225));
             SetInfo = Txt("Info", Settings, "", 22, Dim, TextAnchor.MiddleCenter, FontStyle.Normal); Place(SetInfo.rectTransform, C, new Vector2(0, -620), new Vector2(1000, 90));
             Land(SetInfo, C, new Vector2(0, -330), new Vector2(1700, 100));
         }
