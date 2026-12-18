@@ -155,6 +155,7 @@ namespace Duello
                 m_DelArm = -10; Account.DeleteAccount();
             });
             Account.Changed += () => { RenderAccount(); RenderProfile(); RenderGold(); };
+            RenderAccount();
             Account.Start();
             Economy.Changed += () => { RenderGold(); m_Gun.ApplySkins(); };
         }
@@ -288,8 +289,12 @@ namespace Duello
             m_NetMode = NetModes[k];
             for (int i = 0; i < 3; i++)
             {
-                var img = m_Ui.Modes[i].GetComponent<UnityEngine.UI.Image>(); img.color = i == k ? Color.white : new Color(1, 1, 1, 0.08f);
-                m_Ui.Modes[i].GetComponentInChildren<UnityEngine.UI.Text>().color = i == k ? Color.black : Color.white;
+                if (Skin.Get("btn_gold") != null) Skin.Set(m_Ui.Modes[i], i == k ? "btn_gold" : "btn_dark", i == k ? Ui.DarkInk : Color.white);
+                else
+                {
+                    var img = m_Ui.Modes[i].GetComponent<UnityEngine.UI.Image>(); img.color = i == k ? Color.white : new Color(1, 1, 1, 0.08f);
+                    m_Ui.Modes[i].GetComponentInChildren<UnityEngine.UI.Text>().color = i == k ? Color.black : Color.white;
+                }
             }
         }
 
@@ -312,8 +317,15 @@ namespace Duello
         {
             var u = m_Ui;
             u.AccStatus.text = Account.Status;
+            if (u.AccBtnLabel)
+            {
+                u.AccBtnLabel.text = Account.Linked ? "HESAP" : "GİRİŞ";
+                var ink = Account.Linked ? Color.white : Ui.DarkInk;
+                Skin.Set(u.AccBtn, Account.Linked ? "btn_dark" : "btn_gold", ink);
+                var ico = u.AccBtn.transform.Find("Icon"); if (ico) ico.GetComponent<UnityEngine.UI.Image>().color = ink;
+            }
             u.AccMsg.text = Account.Message;
-            u.AccSignIn.GetComponentInChildren<Text>().text = Account.Linked ? "ÇIKIŞ YAP" : "GİRİŞ YAP";
+            u.AccSignIn.GetComponentInChildren<Text>().text = Account.Linked ? "ÇIKIŞ YAP" : "GOOGLE / APPLE İLE GİRİŞ";
             Skin.Set(u.AccSignIn, Account.Linked ? "btn_dark" : "btn_gold", Account.Linked ? Color.white : Ui.DarkInk);
             u.AccSignIn.interactable = Account.Ready && !Account.Busy;
             u.AccPortal.gameObject.SetActive(Account.Linked);

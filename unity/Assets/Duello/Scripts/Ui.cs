@@ -22,7 +22,7 @@ namespace Duello
         public static readonly Color Accent = new(1f, 0.83f, 0.25f), Red = new(1f, 0.25f, 0.2f), Dim = new(1, 1, 1, 0.55f), Panel = new(0, 0, 0, 0.55f);
 
         public RectTransform Root, Menu, Lobby, Hud, Pause, End, Settings, Shop, Store, AccountScr;
-        public Text AccStatus, AccMsg; public Button AccBtn, AccSignIn, AccDelete, AccBack, AccPortal;
+        public Text AccStatus, AccMsg, AccBtnLabel; public Button AccBtn, AccSignIn, AccDelete, AccBack, AccPortal;
         // mağaza
         public Text GoldTxt, ShopGold, ShopName, ShopMsg, SkinTitle, StoreGold, StoreMsg; public Button ShopBtn, StoreBtn, ShopAction, ShopBack, BuyGoldBtn, StoreBack, RestoreBtn; public Button[] KitBtns, PackBtns; public Image[] StatBars; public Image[] ShopLocks = new Image[4]; public Text[] StatVals; public Button[] ShopGuns = new Button[4], ShopSkins; public Image[] ShopSwatch;
         // menü
@@ -245,12 +245,14 @@ namespace Duello
             Land(GoldTxt, new Vector2(0, 1), new Vector2(740, -70), new Vector2(300, 60));
             GoldTxt.alignment = TextAnchor.MiddleLeft;
             CoinBadge(GoldTxt);
-            AccBtn = Btn("", Menu, new Vector2(1, 1), new Vector2(-75, -80), new Vector2(100, 90), false, 24);
-            var ai = Skin.Icon((RectTransform)AccBtn.transform, "ic_singleplayer", 52, 0, false);
-            if (ai) { var air = ai.rectTransform; air.anchorMin = air.anchorMax = new Vector2(0.5f, 0.5f); air.pivot = new Vector2(0.5f, 0.5f); air.anchoredPosition = Vector2.zero; }
-            else AccBtn.GetComponentInChildren<Text>().text = "HESAP";
-            Land(AccBtn, new Vector2(1, 1), new Vector2(-70, -70), new Vector2(100, 85));
-            ((RectTransform)GoldTxt.transform).GetComponent<Dual>().PPos = new Vector2(-230, -80);
+            // hesap / giriş tuşu: ikon + altında "GİRİŞ" yazısı (giriş yapılmamışsa altın renkte, dikkat çeksin)
+            AccBtn = Btn("GİRİŞ", Menu, new Vector2(1, 1), new Vector2(-80, -80), new Vector2(120, 100), true, 22);
+            AccBtnLabel = AccBtn.GetComponentInChildren<Text>();
+            var alr = AccBtnLabel.rectTransform; alr.anchorMin = new Vector2(0, 0); alr.anchorMax = new Vector2(1, 0.45f); alr.offsetMin = new Vector2(6, 6); alr.offsetMax = new Vector2(-6, 0);
+            var ai = Skin.Icon((RectTransform)AccBtn.transform, "ic_singleplayer", 40, 0, false, DarkInk);
+            if (ai) { var air = ai.rectTransform; air.anchorMin = air.anchorMax = new Vector2(0.5f, 0.68f); air.pivot = new Vector2(0.5f, 0.5f); air.anchoredPosition = Vector2.zero; }
+            Land(AccBtn, new Vector2(1, 1), new Vector2(-75, -70), new Vector2(120, 95));
+            ((RectTransform)GoldTxt.transform).GetComponent<Dual>().PPos = new Vector2(-300, -80);
             Skin.Icon((RectTransform)SetBtn.transform, "ic_gear", 46, 20);
             Skin.Icon((RectTransform)Solo.transform, "ic_singleplayer", 60, 40, false, DarkInk);
             Skin.Icon((RectTransform)Range.transform, "ic_target", 56, 40, false);
@@ -524,7 +526,7 @@ namespace Duello
             AccStatus = Txt("Status", AccountScr, "", 36, Accent); Place(AccStatus.rectTransform, C, new Vector2(0, 260), new Vector2(820, 90));
             var info = Txt("Info", AccountScr, "Giriş yapınca altının, silahların ve kaplamaların hesabına kaydedilir. Telefon değişse ya da oyunu silip yeniden kursan da kaybolmaz.\n\nApple, Google ya da e-posta ile giriş yapabilirsin.", 28, new Color(1, 1, 1, 0.85f), TextAnchor.MiddleCenter, FontStyle.Normal);
             Place(info.rectTransform, C, new Vector2(0, 110), new Vector2(800, 220));
-            AccSignIn = Btn("GİRİŞ YAP", AccountScr, C, new Vector2(0, -90), new Vector2(720, 130), true, 40);
+            AccSignIn = Btn("GOOGLE / APPLE İLE GİRİŞ", AccountScr, C, new Vector2(0, -90), new Vector2(760, 130), true, 36);
             AccPortal = Btn("HESAP AYARLARI", AccountScr, C, new Vector2(-185, -240), new Vector2(350, 95), false, 26);
             AccDelete = Btn("HESABI SİL", AccountScr, C, new Vector2(185, -240), new Vector2(350, 95), false, 26);
             if (Skin.Get("btn_red") != null) Skin.Set(AccDelete, "btn_red", Color.white);
