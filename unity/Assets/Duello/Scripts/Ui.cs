@@ -149,8 +149,8 @@ namespace Duello
         }
 
         static Sprite s_Round, s_Circle, s_Radial, s_Ring;
-        public static Sprite Round => s_Round ??= MakeRound(64, 22);
-        public static Sprite Circle => s_Circle ??= MakeRound(128, 64);
+        public static Sprite Round => s_Round ? s_Round : (s_Round = MakeRound(64, 22));
+        public static Sprite Circle => s_Circle ? s_Circle : (s_Circle = MakeRound(128, 64));
         static Sprite MakeRound(int n, int rad)
         {
             var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
@@ -165,7 +165,7 @@ namespace Duello
             return Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100, 0, SpriteMeshType.FullRect, new Vector4(rad, rad, rad, rad));
         }
         /// <summary>Kenarlardan içe doğru solan doku (hasar kızarıklığı, flaş).</summary>
-        public static Sprite Radial => s_Radial ??= MakeRadial();
+        public static Sprite Radial => s_Radial ? s_Radial : (s_Radial = MakeRadial());
         static Sprite MakeRadial()
         {
             const int N = 128; var tex = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
@@ -178,7 +178,7 @@ namespace Duello
             }
             tex.Apply(); return Sprite.Create(tex, new Rect(0, 0, N, N), new Vector2(0.5f, 0.5f));
         }
-        public static Sprite Ring => s_Ring ??= MakeRing();
+        public static Sprite Ring => s_Ring ? s_Ring : (s_Ring = MakeRing());
         static Sprite MakeRing()
         {
             const int N = 256; var tex = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
@@ -229,20 +229,20 @@ namespace Duello
 
             // yatay: solda 3B sahne, sağda başlık ve tuşlar
             const float RX = 450;
-            Land(title, C, new Vector2(RX, 450), new Vector2(820, 120));
-            Land(sub, C, new Vector2(RX, 385), new Vector2(820, 44));
+            Land(title, C, new Vector2(RX, 362), new Vector2(820, 110));
+            Land(sub, C, new Vector2(RX, 300), new Vector2(820, 44));
             Land(how, C, new Vector2(5000, 0), new Vector2(10, 10));
-            Land(Profile, C, new Vector2(RX, 335), new Vector2(820, 44));
-            Land(Name, C, new Vector2(RX - 140, 255), new Vector2(520, 95));
-            Land(SetBtn, C, new Vector2(RX + 270, 255), new Vector2(260, 95));
-            Land(Solo, C, new Vector2(RX, 140), new Vector2(800, 110));
-            Land(Range, C, new Vector2(RX, 25), new Vector2(800, 100));
-            for (int i = 0; i < 3; i++) Land(Modes[i], C, new Vector2(RX - 270 + i * 270, -85), new Vector2(260, 85));
-            Land(Create, C, new Vector2(RX - 270, -195), new Vector2(260, 95));
-            Land(Code, C, new Vector2(RX, -195), new Vector2(240, 95));
-            Land(Join, C, new Vector2(RX + 270, -195), new Vector2(260, 95));
-            Land(MenuMsg, C, new Vector2(RX, -285), new Vector2(800, 70));
-            Land(cr, C, new Vector2(RX, -385), new Vector2(820, 90));
+            Land(Profile, C, new Vector2(RX, 255), new Vector2(820, 44));
+            Land(Name, C, new Vector2(RX - 140, 180), new Vector2(520, 90));
+            Land(SetBtn, C, new Vector2(RX + 270, 180), new Vector2(260, 90));
+            Land(Solo, C, new Vector2(RX, 72), new Vector2(800, 106));
+            Land(Range, C, new Vector2(RX, -38), new Vector2(800, 96));
+            for (int i = 0; i < 3; i++) Land(Modes[i], C, new Vector2(RX - 270 + i * 270, -140), new Vector2(260, 82));
+            Land(Create, C, new Vector2(RX - 270, -238), new Vector2(260, 90));
+            Land(Code, C, new Vector2(RX, -238), new Vector2(240, 90));
+            Land(Join, C, new Vector2(RX + 270, -238), new Vector2(260, 90));
+            Land(MenuMsg, C, new Vector2(RX, -318), new Vector2(800, 60));
+            Land(cr, C, new Vector2(RX, -400), new Vector2(820, 84));
             Land(MenuGun, new Vector2(0, 0), new Vector2(300, 130), new Vector2(520, 120));
             Land(credit, new Vector2(1, 0), new Vector2(-270, 30), new Vector2(520, 40));
 
@@ -564,7 +564,7 @@ namespace Duello
             if (ddx > ddy && ddx > ddz) rx = -ry - rz; else if (ddy > ddz) ry = -rx - rz; else rz = -rx - ry;
             float hx = size * Mathf.Sqrt(3f) * (rx + rz / 2f), hy = size * 1.5f * rz;
             float px = Mathf.Abs(x - hx), py = Mathf.Abs(y - hy);
-            float d = Mathf.Max(px * 0.8660254f + py * 0.5f, py);   // altıgen "yarıçapı"
+            float d = Mathf.Max(px, px * 0.5f + py * 0.8660254f);   // sivri tepeli altıgenin iç yarıçapına göre
             return size * 0.8660254f - d;
         }
         /// <summary>Ekranı saran altıgen kalkan ağı: kenarlarda ve altta yoğun, ortası boş.</summary>
