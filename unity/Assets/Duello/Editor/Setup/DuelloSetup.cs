@@ -17,7 +17,7 @@ namespace Duello.EditorTools
     {
         const string Scene = "Assets/Duello/Main.unity";
         public const string Version = "2.0.0";
-        public const int AndroidCode = 108;     // Play'deki 1.0 sürüm kodundan (7) büyük olmalı
+        public const int AndroidCode = 109;     // Play'deki 1.0 sürüm kodundan (7) büyük olmalı
 
         [MenuItem("Duello/2 - Projeyi Ayarla")]
         public static void Setup()
@@ -28,7 +28,7 @@ namespace Duello.EditorTools
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, "com.yalduz.duello");
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.yalduz.duello");
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
-            PlayerSettings.allowedAutorotateToPortrait = true;
+            PlayerSettings.allowedAutorotateToPortrait = false; // oyun yalnızca yatay (sağa ya da sola çevrik) açılır
             PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
             PlayerSettings.allowedAutorotateToLandscapeLeft = true;
             PlayerSettings.allowedAutorotateToLandscapeRight = true;
