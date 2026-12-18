@@ -52,7 +52,7 @@ namespace Duello
             var safe = Rect("Safe", u.Root); Stretch(safe); safe.gameObject.AddComponent<SafeArea>();
 
             u.BuildHud(safe); u.BuildMenu(safe); u.BuildLobby(safe); u.BuildPause(safe); u.BuildEnd(safe); u.BuildSettings(safe); u.BuildShop(safe); u.BuildStore(safe);
-            foreach (var sc in new[] { u.Settings, u.Pause, u.End, u.Lobby, u.Store }) Skin.Grid(sc, 0.9f);
+            foreach (var scr in new[] { u.Settings, u.Pause, u.End, u.Lobby, u.Store }) Skin.Grid(scr, 0.9f);
             cgo.AddComponent<Orient>();
             return u;
         }
