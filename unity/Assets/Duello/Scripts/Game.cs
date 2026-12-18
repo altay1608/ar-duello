@@ -39,7 +39,7 @@ namespace Duello
 
         // oyun durumu
         Mode m_Mode; bool m_Running, m_Paused, m_Dead;
-        string m_W = "ak"; readonly Dictionary<string, (int ammo, int mags)> m_Inv = new();
+        string m_W = "pistol"; readonly Dictionary<string, (int ammo, int mags)> m_Inv = new();
         bool m_Reloading; float m_ReloadEnd; float m_LastShot; float m_Bloom; bool m_Firing, m_Aiming;
         float m_Hp, m_MaxHp, m_EHp, m_EMax; int m_Kills, m_EKills, m_Shots, m_Hits, m_Heads, m_Streak, m_BestStreak, m_Score, m_Xp; float m_DmgOut, m_DmgIn, m_Best;
         int m_Nade, m_Flash; float m_EnemyDownUntil, m_BotNext, m_StartTime, m_Blind;
@@ -126,90 +126,142 @@ namespace Duello
             u.Occl.isOn = Duello.Settings.Occlusion;
             u.Occl.onValueChanged.AddListener(v => { Duello.Settings.Occlusion = v; m_Ar.SetOcclusion(v); });
             SelectMode(0);
-            // mağaza
+            // cephanelik ve mağaza
             u.ShopBtn.onClick.AddListener(OpenShop);
             u.ShopBack.onClick.AddListener(CloseShop);
             for (int i = 0; i < 4; i++) { var k = i; u.ShopGuns[i].onClick.AddListener(() => { m_ShopGun = k; m_ShopSkin = Economy.Equipped(Economy.Guns[k].key); u.ShopMsg.text = ""; RenderShop(); }); }
             for (int i = 0; i < u.ShopSkins.Length; i++) { var k = i; u.ShopSkins[i].onClick.AddListener(() => { m_ShopSkin = Economy.Skins[k].Id; u.ShopMsg.text = ""; RenderShop(); }); }
             u.ShopAction.onClick.AddListener(ShopBuy);
-            // altın satın alma
-            u.BuyGoldBtn.onClick.AddListener(() => { u.GoldPanel.gameObject.SetActive(true); RenderGoldShop(); });
-            u.GoldBack.onClick.AddListener(() => { u.GoldPanel.gameObject.SetActive(false); RenderShop(); });
-            for (int i = 0; i < 4; i++) { var k = i; u.GoldPacks[i].onClick.AddListener(() => Iap.Buy(k < 3 ? Iap.Packs[k].id : Iap.Vip)); }
+            u.StoreBtn.onClick.AddListener(() => OpenStore(false));
+            u.BuyGoldBtn.onClick.AddListener(() => OpenStore(true));
+            u.StoreBack.onClick.AddListener(CloseStore);
+            u.KitBtns[0].onClick.AddListener(() => Iap.Buy(Iap.Founder));
+            u.KitBtns[1].onClick.AddListener(() => Iap.Buy(Iap.Deluxe));
+            for (int i = 0; i < u.PackBtns.Length; i++) { var k = i; u.PackBtns[i].onClick.AddListener(() => Iap.Buy(Iap.Packs[k].id)); }
             u.RestoreBtn.onClick.AddListener(Iap.Restore);
-            u.AdGoldBtn.onClick.AddListener(() => Ads.ShowRewarded(ok => { if (ok) { Economy.AddGold(Ads.ShopReward); Ads.MarkShopReward(); } RenderGoldShop(); }));
-            Iap.Changed += () => { if (u.GoldPanel.gameObject.activeInHierarchy) RenderGoldShop(); };
-            Iap.Init(); Ads.Init();
+            Iap.Changed += () => { if (u.Store.gameObject.activeInHierarchy) RenderStore(); if (u.Shop.gameObject.activeInHierarchy) RenderShop(); };
+            Iap.Init();
             Economy.Changed += () => { RenderGold(); m_Gun.ApplySkins(); };
         }
         bool m_ReadyFlag; float m_EnterT;
         static string s_LastErr = "";
         static void OnLog(string msg, string st, LogType t) { if (t == LogType.Exception || t == LogType.Error || (t == LogType.Warning && msg.Contains("XR"))) s_LastErr = (msg.Length > 140 ? msg.Substring(0, 140) : msg); }
 
-        // ---------- mağaza ----------
-        int m_ShopGun; string m_ShopSkin = "std";
-        void RenderGold() { m_Ui.GoldTxt.text = $"ALTIN  {Economy.Gold:N0}"; m_Ui.ShopGold.text = $"ALTIN  {Economy.Gold:N0}"; }
-        void OpenShop() { m_ShopGun = 0; m_ShopSkin = Economy.Equipped(Economy.Guns[0].key); m_Ui.ShopMsg.text = ""; m_Ui.ShowOnly(m_Ui.Shop); RenderShop(); }
+        // ---------- cephanelik ----------
+        int m_ShopGun; string m_ShopSkin = "std"; bool m_StoreFromShop;
+        void RenderGold()
+        {
+            m_Ui.GoldTxt.text = $"ALTIN  {Economy.Gold:N0}"; m_Ui.ShopGold.text = $"ALTIN  {Economy.Gold:N0}"; m_Ui.StoreGold.text = $"ALTIN  {Economy.Gold:N0}";
+        }
+        void OpenShop()
+        {
+            m_ShopGun = Mathf.Max(0, System.Array.FindIndex(Economy.Guns, g => g.key == Economy.Selected));
+            m_ShopSkin = Economy.Equipped(Economy.Guns[m_ShopGun].key); m_Ui.ShopMsg.text = ""; m_Ui.ShowOnly(m_Ui.Shop); RenderShop();
+        }
         void CloseShop() { m_Stage.Force(null, null); m_Ui.ShowOnly(m_Ui.Menu); RenderProfile(); RenderGold(); }
+
+        // silah özellikleri 0..1 (çubuklar) ve yazı
+        static (float v, string s)[] Stats(WeaponDef w)
+        {
+            int dmg = w.Torso * Mathf.Max(1, w.Pellets);
+            float acc = Mathf.Clamp01(1f - w.Ads / 0.06f);
+            return new[]
+            {
+                (Mathf.Clamp01(dmg / 280f), dmg.ToString()),
+                (Mathf.Clamp01(w.Rpm / 650f), $"{w.Rpm} /dk"),
+                (Mathf.Clamp01(w.Mag / 30f), w.Mag.ToString()),
+                (Mathf.Clamp01(1.2f / w.Reload), $"{w.Reload:0.0} sn"),
+                (acc, $"%{Mathf.RoundToInt(acc * 100)}"),
+            };
+        }
+
         void RenderShop()
         {
-            var u = m_Ui; var gun = Economy.Guns[m_ShopGun].key; var eq = Economy.Equipped(gun); var sel = Economy.Get(m_ShopSkin);
+            var u = m_Ui; var gun = Economy.Guns[m_ShopGun].key; var owned = Economy.OwnsWeapon(gun); var eq = Economy.Equipped(gun); var sel = Economy.Get(m_ShopSkin);
             for (int i = 0; i < 4; i++)
             {
-                bool on = i == m_ShopGun;
-                u.ShopGuns[i].GetComponent<Image>().color = on ? Color.white : new Color(1, 1, 1, 0.08f);
-                u.ShopGuns[i].GetComponentInChildren<Text>().color = on ? Color.black : Color.white;
+                var k = Economy.Guns[i].key; bool on = i == m_ShopGun, own = Economy.OwnsWeapon(k);
+                var rc = ColorUtility.ToHtmlStringRGB(Economy.RarityColor(k));
+                string state = k == Economy.Selected ? "<color=#7dff8a>✓ SEÇİLİ</color>" : own ? "<color=#ffffffaa>SENİN</color>" : $"<color=#ffd440>KİLİTLİ · {Economy.WeaponPrice(k):N0}</color>";
+                u.ShopGuns[i].GetComponentInChildren<Text>().text = $"<b>{Economy.Guns[i].name}</b>\n<size=18><color=#{rc}>{Economy.Rarity(k)}</color></size>\n<size=18>{state}</size>";
+                u.ShopGuns[i].GetComponent<Image>().color = on ? new Color(Economy.RarityColor(k).r, Economy.RarityColor(k).g, Economy.RarityColor(k).b, 0.45f) : new Color(1, 1, 1, own ? 0.1f : 0.05f);
             }
+            var st = Stats(Weapons.Get(gun));
+            for (int i = 0; i < st.Length; i++) { var r = u.StatBars[i].rectTransform; r.anchorMax = new Vector2(Mathf.Max(0.04f, st[i].v), 1); u.StatVals[i].text = st[i].s; }
+            // kaplamalar sadece sahip olunan silahta
+            u.SkinTitle.gameObject.SetActive(owned);
             for (int i = 0; i < Economy.Skins.Length; i++)
             {
                 var s = Economy.Skins[i]; var own = Economy.Owns(s.Id);
-                var state = s.Id == eq ? "<color=#7dff8a>KUŞANILDI</color>" : own ? "<color=#ffffffaa>SENİN</color>" : $"<color=#ffd440>{s.Price:N0} ALTIN</color>";
+                u.ShopSkins[i].gameObject.SetActive(owned);
+                var state = s.Id == eq ? "<color=#7dff8a>TAKILI</color>" : own ? "<color=#ffffffaa>SENİN</color>" : $"<color=#ffd440>{s.Price:N0}</color>";
                 u.ShopSkins[i].GetComponentInChildren<Text>().text = s.Name + "\n" + state;
                 u.ShopSwatch[i].color = Swatch(s.Id);
                 u.ShopSkins[i].GetComponent<Image>().color = s.Id == m_ShopSkin ? new Color(1f, 0.83f, 0.25f, 0.35f) : new Color(1, 1, 1, 0.08f);
             }
-            u.ShopName.text = sel.Name + "  ·  " + Economy.Guns[m_ShopGun].name;
-            u.ShopAction.GetComponentInChildren<Text>().text = sel.Id == eq ? "KUŞANILDI" : Economy.Owns(sel.Id) ? "KUŞAN" : $"SATIN AL · {sel.Price:N0}";
-            u.ShopAction.interactable = sel.Id != eq;
+            var lab = u.ShopAction.GetComponentInChildren<Text>();
+            if (!owned)
+            {
+                u.ShopName.text = $"{Economy.Guns[m_ShopGun].name}  ·  <color=#{ColorUtility.ToHtmlStringRGB(Economy.RarityColor(gun))}>{Economy.Rarity(gun)}</color>";
+                lab.text = $"SATIN AL · {Economy.WeaponPrice(gun):N0} ALTIN"; u.ShopAction.interactable = true;
+                m_Stage.Force(gun, "std");
+            }
+            else
+            {
+                u.ShopName.text = sel.Name + "  ·  " + Economy.Guns[m_ShopGun].name;
+                if (!Economy.Owns(sel.Id)) lab.text = $"KAPLAMA AL · {sel.Price:N0}";
+                else if (sel.Id != eq) lab.text = "KAPLAMAYI TAK";
+                else lab.text = gun == Economy.Selected ? "SEÇİLİ SİLAH" : "BU SİLAHLA BAŞLA";
+                u.ShopAction.interactable = !(sel.Id == eq && gun == Economy.Selected);
+                m_Stage.Force(gun, sel.Id);
+            }
             RenderGold();
-            m_Stage.Force(gun, sel.Id);
         }
         static Color Swatch(string id) => id switch
         {
             "forest" => new Color(0.3f, 0.36f, 0.2f), "desert" => new Color(0.72f, 0.62f, 0.45f), "arctic" => new Color(0.85f, 0.88f, 0.92f),
             "carbon" => new Color(0.12f, 0.12f, 0.14f), "crimson" => new Color(0.75f, 0.08f, 0.06f), "gold" => new Color(1f, 0.78f, 0.3f), _ => new Color(0.3f, 0.31f, 0.33f),
         };
-        void RenderGoldShop()
-        {
-            var u = m_Ui;
-            for (int i = 0; i < 3; i++)
-            {
-                var p = Iap.Packs[i]; var price = Iap.Price(p.id);
-                u.GoldPacks[i].GetComponentInChildren<Text>().text = $"<b>{p.name}</b>   <color=#ffd440>{price ?? "…"}</color>" + (i == 2 ? "\n<size=22><color=#7dff8a>EN AVANTAJLI</color></size>" : i == 1 ? "\n<size=22><color=#ffffffaa>%15 bonus</color></size>" : "");
-                u.GoldPacks[i].interactable = price != null;
-            }
-            var vp = Iap.Price(Iap.Vip);
-            u.GoldPacks[3].GetComponentInChildren<Text>().text = Economy.IsVip ? "<b>VIP AKTİF</b>\n<size=22>Reklamsız · günlük ödül 2 kat</size>"
-                : $"<b>VIP</b>  {vp ?? "…"}\n<size=22>Reklamsız · günlük ödül 2 kat · {Iap.VipGold:N0} altın hediye</size>";
-            u.GoldPacks[3].interactable = !Economy.IsVip && vp != null;
-            u.AdGoldBtn.gameObject.SetActive(Ads.Available);
-            int left = Ads.ShopRewardsLeft;
-            u.AdGoldBtn.GetComponentInChildren<Text>().text = left > 0 ? $"▶ REKLAM İZLE · <color=#ffd440>+{Ads.ShopReward} ALTIN</color>  <size=22>(bugün {left} hak)</size>" : "Bugünkü reklam hakların bitti";
-            u.AdGoldBtn.interactable = left > 0 && Ads.RewardedReady;
-            u.GoldMsg.text = Iap.Message.Length > 0 ? Iap.Message : (!Iap.Ready ? "Mağazaya bağlanılıyor…" : "");
-            RenderGold();
-        }
-
         void ShopBuy()
         {
             var gun = Economy.Guns[m_ShopGun].key; var s = Economy.Get(m_ShopSkin);
-            if (!Economy.Owns(s.Id))
+            if (!Economy.OwnsWeapon(gun))
             {
-                if (!Economy.Buy(s.Id)) { m_Ui.ShopMsg.text = $"{s.Price - Economy.Gold:N0} altın daha lazım. Maç oyna, altın kazan."; return; }
-                Sfx.Play("shell_in", 1f);
+                if (!Economy.BuyWeapon(gun)) { m_Ui.ShopMsg.text = $"{Economy.WeaponPrice(gun) - Economy.Gold:N0} altın eksik."; OpenStore(true); return; }
+                Sfx.Play("shell_in", 1f); Economy.Selected = gun; Toast(Economy.Guns[m_ShopGun].name + " AÇILDI", 1.2f);
             }
-            else Sfx.Play("weapon_change", 1f);
-            Economy.Equip(gun, s.Id); m_Ui.ShopMsg.text = ""; RenderShop();
+            else if (!Economy.Owns(s.Id))
+            {
+                if (!Economy.Buy(s.Id)) { m_Ui.ShopMsg.text = $"{s.Price - Economy.Gold:N0} altın eksik."; OpenStore(true); return; }
+                Sfx.Play("shell_in", 1f); Economy.Equip(gun, s.Id);
+            }
+            else if (s.Id != Economy.Equipped(gun)) { Economy.Equip(gun, s.Id); Sfx.Play("weapon_change", 1f); }
+            else { Economy.Selected = gun; Sfx.Play("weapon_change", 1f); }
+            m_Ui.ShopMsg.text = ""; RenderShop();
+        }
+
+        // ---------- mağaza ----------
+        void OpenStore(bool fromShop) { m_StoreFromShop = fromShop; m_Ui.ShowOnly(m_Ui.Store); RenderStore(); }
+        void CloseStore() { if (m_StoreFromShop) { m_Ui.ShowOnly(m_Ui.Shop); RenderShop(); } else { m_Ui.ShowOnly(m_Ui.Menu); RenderGold(); } }
+        void RenderStore()
+        {
+            var u = m_Ui;
+            string P(string id) => Iap.Price(id) ?? "…";
+            bool f = Economy.HasKit(Iap.Founder), d = Economy.HasKit(Iap.Deluxe);
+            u.KitBtns[0].GetComponentInChildren<Text>().text = f || d ? "<b>KURUCU PAKETİ</b>   <color=#7dff8a>ALINDI</color>"
+                : $"<b>KURUCU PAKETİ</b>   <color=#ffd440>{P(Iap.Founder)}</color>\n<size=22>AK-74M + POMPALI + 100 ALTIN</size>";
+            u.KitBtns[0].interactable = !f && !d && Iap.Price(Iap.Founder) != null;
+            u.KitBtns[1].GetComponentInChildren<Text>().text = d ? "<b>DELUXE</b>   ALINDI"
+                : $"<b>DELUXE</b>   {P(Iap.Deluxe)}\n<size=22>TÜM SİLAHLAR + ALTIN KAPLAMA + 300 ALTIN</size>";
+            u.KitBtns[1].interactable = !d && Iap.Price(Iap.Deluxe) != null;
+            for (int i = 0; i < u.PackBtns.Length; i++)
+            {
+                var p = Iap.Packs[i];
+                u.PackBtns[i].GetComponentInChildren<Text>().text = $"<size=44><b>{p.gold:N0}</b></size>  <color=#ffd440>ALTIN</color>\n<color=#9fd0ff>{P(p.id)}</color>";
+                u.PackBtns[i].interactable = Iap.Price(p.id) != null;
+            }
+            u.StoreMsg.text = Iap.Message.Length > 0 ? Iap.Message : (!Iap.Ready ? "Mağazaya bağlanılıyor…" : "");
+            RenderGold();
         }
 
         void SelectMode(int k)
@@ -246,7 +298,7 @@ namespace Duello
         void ResetState()
         {
             m_Inv.Clear(); foreach (var w in Weapons.All) m_Inv[w.Key] = (w.Mag, w.Mags);
-            m_W = "ak"; m_Gun.Want("ak"); m_Gun.Swap = 1f;
+            m_W = Economy.Selected; m_Gun.Want(m_W); m_Gun.Swap = 1f;
             m_Reloading = false; m_Firing = false; m_Aiming = false; m_Bloom = 0; m_Dead = false; m_Paused = false;
             m_Kills = m_EKills = m_Shots = m_Hits = m_Heads = m_Streak = m_BestStreak = m_Score = m_Xp = 0; m_DmgOut = m_DmgIn = m_Best = 0;
             m_Nade = 2; m_Flash = 2; m_EnemyDownUntil = 0; m_EAlive = true; m_Phase = "fight"; m_Role = null; m_Blind = 0;
@@ -397,8 +449,10 @@ namespace Duello
         void SwapWeapon()
         {
             if (m_Reloading || !Alive || m_Gun.Swap > 0.05f) return;
-            var i = System.Array.FindIndex(Weapons.All, x => x.Key == m_W);
-            m_W = Weapons.All[(i + 1) % Weapons.All.Length].Key; m_Gun.Want(m_W); m_Gun.Swap = 1f; m_Firing = false; m_Bloom = 0;
+            var own = System.Array.FindAll(Weapons.All, x => Economy.OwnsWeapon(x.Key));
+            if (own.Length < 2) { Toast("Başka silahın yok · CEPHANELİK'ten aç", 1.2f); return; }
+            var i = System.Array.FindIndex(own, x => x.Key == m_W);
+            m_W = own[(i + 1) % own.Length].Key; m_Gun.Want(m_W); m_Gun.Swap = 1f; m_Firing = false; m_Bloom = 0;
             Sfx.Play("weapon_change", 0.8f); Toast(W.Name, 0.9f);
         }
 

@@ -20,9 +20,9 @@ namespace Duello
         public static Font F;
         public static readonly Color Accent = new(1f, 0.83f, 0.25f), Red = new(1f, 0.25f, 0.2f), Dim = new(1, 1, 1, 0.55f), Panel = new(0, 0, 0, 0.55f);
 
-        public RectTransform Root, Menu, Lobby, Hud, Pause, End, Settings, Shop;
+        public RectTransform Root, Menu, Lobby, Hud, Pause, End, Settings, Shop, Store;
         // mağaza
-        public Text GoldTxt, ShopGold, ShopName, ShopMsg, GoldMsg; public Button ShopBtn, ShopAction, ShopBack, BuyGoldBtn, GoldBack, RestoreBtn, AdGoldBtn; public RectTransform GoldPanel; public Button[] GoldPacks = new Button[4]; public Button[] ShopGuns = new Button[4], ShopSkins; public Image[] ShopSwatch;
+        public Text GoldTxt, ShopGold, ShopName, ShopMsg, SkinTitle, StoreGold, StoreMsg; public Button ShopBtn, StoreBtn, ShopAction, ShopBack, BuyGoldBtn, StoreBack, RestoreBtn; public Button[] KitBtns, PackBtns; public Image[] StatBars; public Text[] StatVals; public Button[] ShopGuns = new Button[4], ShopSkins; public Image[] ShopSwatch;
         // menü
         public InputField Name, Code; public Text MenuGun, MenuMsg, Profile; public Button Solo, Range, Create, Join, SetBtn; public Button[] Modes = new Button[3];
         // lobi
@@ -50,7 +50,7 @@ namespace Duello
             u.Root = cgo.GetComponent<RectTransform>();
             var safe = Rect("Safe", u.Root); Stretch(safe); safe.gameObject.AddComponent<SafeArea>();
 
-            u.BuildHud(safe); u.BuildMenu(safe); u.BuildLobby(safe); u.BuildPause(safe); u.BuildEnd(safe); u.BuildSettings(safe); u.BuildShop(safe);
+            u.BuildHud(safe); u.BuildMenu(safe); u.BuildLobby(safe); u.BuildPause(safe); u.BuildEnd(safe); u.BuildSettings(safe); u.BuildShop(safe); u.BuildStore(safe);
             cgo.AddComponent<Orient>();
             return u;
         }
@@ -223,79 +223,128 @@ namespace Duello
             Land(credit, new Vector2(1, 0), new Vector2(-270, 30), new Vector2(520, 40));
 
             // mağaza tuşu ve altın
-            ShopBtn = Btn("MAĞAZA", Menu, new Vector2(0, 1), new Vector2(150, -80), new Vector2(240, 90), false, 32);
-            ShopBtn.GetComponent<Image>().color = new Color(1f, 0.83f, 0.25f, 0.22f);
+            ShopBtn = Btn("CEPHANELİK", Menu, new Vector2(0, 1), new Vector2(170, -80), new Vector2(290, 90), false, 30);
+            ShopBtn.GetComponent<Image>().color = new Color(1f, 1f, 1f, 0.14f);
+            StoreBtn = Btn("MAĞAZA", Menu, new Vector2(0, 1), new Vector2(470, -80), new Vector2(270, 90), false, 30);
+            StoreBtn.GetComponent<Image>().color = new Color(1f, 0.83f, 0.25f, 0.9f); StoreBtn.GetComponentInChildren<Text>().color = Color.black;
+            Land(StoreBtn, new Vector2(0, 1), new Vector2(450, -70), new Vector2(250, 85));
             GoldTxt = Txt("Gold", Menu, "", 34, Accent, TextAnchor.MiddleRight); Place(GoldTxt.rectTransform, new Vector2(1, 1), new Vector2(-170, -80), new Vector2(300, 60));
             GoldTxt.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.7f);
-            Land(ShopBtn, new Vector2(0, 1), new Vector2(150, -70), new Vector2(240, 85));
-            Land(GoldTxt, new Vector2(0, 1), new Vector2(450, -70), new Vector2(300, 60));
+            Land(ShopBtn, new Vector2(0, 1), new Vector2(170, -70), new Vector2(290, 85));
+            Land(GoldTxt, new Vector2(0, 1), new Vector2(740, -70), new Vector2(300, 60));
             GoldTxt.alignment = TextAnchor.MiddleLeft;
         }
 
+        // ---------- CEPHANELİK: silahlar (kilit / satın al / seç), özellikler ve kaplamalar ----------
         void BuildShop(RectTransform root)
         {
             Shop = Rect("Shop", root); Stretch(Shop);
             var bg = Img("bg", Shop, Color.white); Stretch(bg.rectTransform); bg.raycastTarget = true; bg.gameObject.AddComponent<MenuShade>();
             var C = new Vector2(0.5f, 0.5f);
-            var t = Txt("T", Shop, "MAĞAZA", 64, Color.white); Place(t.rectTransform, C, new Vector2(-200, 130), new Vector2(500, 90));
-            ShopGold = Txt("Gold", Shop, "", 36, Accent, TextAnchor.MiddleRight); Place(ShopGold.rectTransform, C, new Vector2(270, 130), new Vector2(420, 60));
-            var sub = Txt("Sub", Shop, "Kaplamalar sadece görünüştür, hasarı değiştirmez.", 24, Dim, TextAnchor.MiddleCenter, FontStyle.Normal); Place(sub.rectTransform, C, new Vector2(0, 75), new Vector2(950, 40));
-            for (int i = 0; i < 4; i++) ShopGuns[i] = Btn(Economy.Guns[i].name, Shop, C, new Vector2(-375 + i * 250, 0), new Vector2(240, 80), false, 28);
+            var t = Txt("T", Shop, "CEPHANELİK", 60, Color.white); Place(t.rectTransform, C, new Vector2(-230, 150), new Vector2(560, 90));
+            ShopGold = Txt("Gold", Shop, "", 34, Accent, TextAnchor.MiddleRight); Place(ShopGold.rectTransform, C, new Vector2(170, 150), new Vector2(300, 60));
+            BuyGoldBtn = Btn("+", Shop, C, new Vector2(385, 150), new Vector2(90, 80), false, 50);
+            BuyGoldBtn.GetComponent<Image>().color = new Color(1f, 0.83f, 0.25f, 0.95f); BuyGoldBtn.GetComponentInChildren<Text>().color = Color.black;
+            // silah kartları
+            for (int i = 0; i < 4; i++)
+            {
+                var b = Btn("", Shop, C, new Vector2(-375 + i * 250, 40), new Vector2(240, 120), false, 26); ShopGuns[i] = b;
+                var lab = b.GetComponentInChildren<Text>(); lab.supportRichText = true; lab.lineSpacing = 0.9f;
+            }
+            // özellik çubukları
+            string[] sl = { "HASAR", "ATIŞ HIZI", "ŞARJÖR", "DOLUM", "İSABET" };
+            StatBars = new Image[sl.Length]; StatVals = new Text[sl.Length];
+            var statRoot = Rect("Stats", Shop); Place(statRoot, C, new Vector2(0, -175), new Vector2(980, 250));
+            for (int i = 0; i < sl.Length; i++)
+            {
+                float y = 100 - i * 50;
+                var l = Txt("L", statRoot, sl[i], 24, Dim, TextAnchor.MiddleLeft); Place(l.rectTransform, C, new Vector2(-370, y), new Vector2(220, 40));
+                var back = Img("bar", statRoot, new Color(1, 1, 1, 0.12f)); Place(back.rectTransform, C, new Vector2(40, y), new Vector2(560, 14));
+                var fill = Img("fill", back.transform, new Color(0.35f, 0.85f, 1f)); var fr = fill.rectTransform; fr.anchorMin = Vector2.zero; fr.anchorMax = new Vector2(0.5f, 1); fr.offsetMin = fr.offsetMax = Vector2.zero;
+                StatBars[i] = fill;
+                StatVals[i] = Txt("V", statRoot, "", 26, Color.white, TextAnchor.MiddleRight); Place(StatVals[i].rectTransform, C, new Vector2(400, y), new Vector2(180, 40));
+            }
+            // kaplamalar
+            SkinTitle = Txt("SkinT", Shop, "KAPLAMALAR", 26, Dim, TextAnchor.MiddleLeft); Place(SkinTitle.rectTransform, C, new Vector2(-280, -335), new Vector2(420, 40));
             int n = Economy.Skins.Length; ShopSkins = new Button[n]; ShopSwatch = new Image[n];
             for (int i = 0; i < n; i++)
             {
-                int row = i / 4, col = i % 4, inRow = row == 0 ? 4 : n - 4;
-                float x = (col - (inRow - 1) / 2f) * 245, y = -140 - row * 185;
-                var b = Btn("", Shop, C, new Vector2(x, y), new Vector2(230, 170), false, 22); ShopSkins[i] = b;
+                float x = -420 + i * 140;
+                var b = Btn("", Shop, C, new Vector2(x, -430), new Vector2(130, 140), false, 18); ShopSkins[i] = b;
                 var sw = Img("Swatch", b.transform, Color.white, Round); sw.type = Image.Type.Sliced;
-                var sr = sw.rectTransform; sr.anchorMin = new Vector2(0, 0.42f); sr.anchorMax = new Vector2(1, 1); sr.offsetMin = new Vector2(12, 0); sr.offsetMax = new Vector2(-12, -12);
+                var sr = sw.rectTransform; sr.anchorMin = new Vector2(0, 0.45f); sr.anchorMax = new Vector2(1, 1); sr.offsetMin = new Vector2(10, 0); sr.offsetMax = new Vector2(-10, -10);
                 ShopSwatch[i] = sw;
-                var lab = b.GetComponentInChildren<Text>(); var lr = lab.rectTransform; lr.anchorMin = Vector2.zero; lr.anchorMax = new Vector2(1, 0.42f); lr.offsetMin = new Vector2(4, 2); lr.offsetMax = new Vector2(-4, 0);
-                lab.supportRichText = true; lab.lineSpacing = 0.9f; lab.resizeTextForBestFit = true; lab.resizeTextMinSize = 14; lab.resizeTextMaxSize = 24;
-                Land(b, C, new Vector2(450 + x * 0.82f, 110 - row * 165), new Vector2(190, 150));
+                var lab = b.GetComponentInChildren<Text>(); var lr = lab.rectTransform; lr.anchorMin = Vector2.zero; lr.anchorMax = new Vector2(1, 0.45f); lr.offsetMin = new Vector2(3, 2); lr.offsetMax = new Vector2(-3, 0);
+                lab.supportRichText = true; lab.lineSpacing = 0.85f; lab.resizeTextForBestFit = true; lab.resizeTextMinSize = 12; lab.resizeTextMaxSize = 18;
             }
-            ShopName = Txt("Name", Shop, "", 40, Color.white); Place(ShopName.rectTransform, C, new Vector2(0, -510), new Vector2(950, 60));
-            ShopAction = Btn("KUŞAN", Shop, C, new Vector2(150, -620), new Vector2(460, 120), true, 40);
-            ShopBack = Btn("GERİ", Shop, C, new Vector2(-260, -620), new Vector2(300, 120));
-            ShopMsg = Txt("Msg", Shop, "", 28, Red); Place(ShopMsg.rectTransform, C, new Vector2(0, -720), new Vector2(950, 50));
+            ShopName = Txt("Name", Shop, "", 34, Color.white); Place(ShopName.rectTransform, C, new Vector2(0, -545), new Vector2(980, 50));
+            ShopName.supportRichText = true;
+            ShopAction = Btn("SEÇ", Shop, C, new Vector2(150, -650), new Vector2(560, 120), true, 38);
+            ShopAction.GetComponentInChildren<Text>().supportRichText = true;
+            ShopBack = Btn("GERİ", Shop, C, new Vector2(-310, -650), new Vector2(280, 120));
+            ShopMsg = Txt("Msg", Shop, "", 26, Red); Place(ShopMsg.rectTransform, C, new Vector2(0, -750), new Vector2(980, 50));
 
             const float RX = 450;
-            Land(t, C, new Vector2(RX - 220, 430), new Vector2(400, 90));
-            Land(ShopGold, C, new Vector2(RX + 210, 430), new Vector2(380, 60));
-            Land(sub, C, new Vector2(RX, 370), new Vector2(820, 40));
-            for (int i = 0; i < 4; i++) Land(ShopGuns[i], C, new Vector2(RX - 309 + i * 206, 280), new Vector2(196, 80));
-            Land(ShopName, new Vector2(0, 0), new Vector2(330, 130), new Vector2(600, 60));
-            Land(ShopAction, C, new Vector2(RX + 120, -250), new Vector2(520, 110));
-            Land(ShopBack, C, new Vector2(RX - 290, -250), new Vector2(240, 110));
-            Land(ShopMsg, new Vector2(0, 0), new Vector2(330, 75), new Vector2(600, 44));
+            Land(t, C, new Vector2(RX - 200, 440), new Vector2(520, 90));
+            Land(ShopGold, C, new Vector2(RX + 200, 440), new Vector2(260, 60));
+            Land(BuyGoldBtn, C, new Vector2(RX + 380, 440), new Vector2(80, 72));
+            for (int i = 0; i < 4; i++) Land(ShopGuns[i], C, new Vector2(RX - 309 + i * 206, 320), new Vector2(196, 110));
+            Land(statRoot, C, new Vector2(RX - 10, 120), new Vector2(980, 250));
+            statRoot.localScale = Vector3.one; // dikeyde ve yatayda aynı boy
+            Land(SkinTitle, C, new Vector2(RX - 180, -40), new Vector2(420, 40));
+            for (int i = 0; i < n; i++) Land(ShopSkins[i], C, new Vector2(RX - 345 + i * 115, -125), new Vector2(108, 125));
+            Land(ShopName, new Vector2(0, 0), new Vector2(330, 130), new Vector2(620, 50));
+            Land(ShopAction, C, new Vector2(RX + 120, -290), new Vector2(560, 110));
+            Land(ShopBack, C, new Vector2(RX - 330, -290), new Vector2(240, 110));
+            Land(ShopMsg, new Vector2(0, 0), new Vector2(330, 75), new Vector2(620, 44));
+        }
 
-            // altın satın alma
-            BuyGoldBtn = Btn("+ ALTIN", Shop, C, new Vector2(330, 205), new Vector2(240, 70), false, 28);
-            BuyGoldBtn.GetComponent<Image>().color = new Color(1f, 0.83f, 0.25f, 0.9f); BuyGoldBtn.GetComponentInChildren<Text>().color = Color.black;
-            Land(BuyGoldBtn, C, new Vector2(RX + 210, 365), new Vector2(240, 66));
-
-            GoldPanel = Rect("GoldPanel", Shop); Stretch(GoldPanel);
-            var gbg = Img("bg", GoldPanel, new Color(0.02f, 0.025f, 0.035f, 0.96f)); Stretch(gbg.rectTransform); gbg.raycastTarget = true;
-            var gt = Txt("T", GoldPanel, "ALTIN AL", 64, Accent); Place(gt.rectTransform, C, new Vector2(0, 620), new Vector2(900, 90));
-            var gs = Txt("S", GoldPanel, "Altınla silah kaplamaları alınır. Oyunda avantaj sağlamaz.", 24, Dim, TextAnchor.MiddleCenter, FontStyle.Normal); Place(gs.rectTransform, C, new Vector2(0, 555), new Vector2(950, 40));
-            for (int i = 0; i < 4; i++)
+        // ---------- MAĞAZA: altın paketleri ve silah paketleri ----------
+        void BuildStore(RectTransform root)
+        {
+            Store = Rect("Store", root); Stretch(Store);
+            var bg = Img("bg", Store, new Color(0.03f, 0.05f, 0.1f, 1f)); Stretch(bg.rectTransform); bg.raycastTarget = true;
+            var glow = Img("glow", Store, new Color(0.15f, 0.3f, 0.75f, 0.35f)); var gr = glow.rectTransform; gr.anchorMin = new Vector2(0, 0.55f); gr.anchorMax = Vector2.one; gr.offsetMin = gr.offsetMax = Vector2.zero;
+            var C = new Vector2(0.5f, 0.5f);
+            var t = Txt("T", Store, "MAĞAZA", 64, Color.white); Place(t.rectTransform, C, new Vector2(-220, 760), new Vector2(500, 90));
+            StoreGold = Txt("Gold", Store, "", 36, Accent, TextAnchor.MiddleRight); Place(StoreGold.rectTransform, C, new Vector2(260, 760), new Vector2(400, 60));
+            var kt = Txt("KT", Store, "SİLAH PAKETLERİ", 28, Dim, TextAnchor.MiddleLeft); Place(kt.rectTransform, C, new Vector2(-260, 660), new Vector2(500, 40));
+            KitBtns = new Button[2];
+            for (int i = 0; i < 2; i++)
             {
-                var b = Btn("", GoldPanel, C, new Vector2(0, 400 - i * 175), new Vector2(860, 150), i == 3, 34); GoldPacks[i] = b;
+                var b = Btn("", Store, C, new Vector2(0, 545 - i * 215), new Vector2(980, 195), i == 1, 30); KitBtns[i] = b;
                 var lab = b.GetComponentInChildren<Text>(); lab.supportRichText = true; lab.lineSpacing = 0.95f;
-                Land(b, C, new Vector2(-430 + (i % 2) * 860, 150 - (i / 2) * 200), new Vector2(820, 170));
+                if (i == 1) { b.GetComponent<Image>().color = new Color(1f, 0.78f, 0.25f); lab.color = Color.black; }
+                else b.GetComponent<Image>().color = new Color(0.16f, 0.3f, 0.6f, 0.95f);
             }
-            AdGoldBtn = Btn("", GoldPanel, C, new Vector2(0, -330), new Vector2(860, 110), false, 30);
-            AdGoldBtn.GetComponentInChildren<Text>().supportRichText = true;
-            RestoreBtn = Btn("SATIN ALIMLARI GERİ YÜKLE", GoldPanel, C, new Vector2(0, -460), new Vector2(860, 90), false, 26);
-            GoldBack = Btn("GERİ", GoldPanel, C, new Vector2(0, -590), new Vector2(500, 120), true);
-            GoldMsg = Txt("Msg", GoldPanel, "", 28, Accent); Place(GoldMsg.rectTransform, C, new Vector2(0, -700), new Vector2(950, 50));
-            Land(gt, C, new Vector2(0, 430), new Vector2(900, 90));
-            Land(gs, C, new Vector2(0, 365), new Vector2(1400, 40));
-            Land(AdGoldBtn, C, new Vector2(-430, -240), new Vector2(820, 100));
-            Land(RestoreBtn, C, new Vector2(430, -240), new Vector2(820, 100));
-            Land(GoldBack, C, new Vector2(0, -380), new Vector2(420, 110));
-            Land(GoldMsg, C, new Vector2(0, 300), new Vector2(1400, 44));
-            GoldPanel.gameObject.SetActive(false);
+            var pt = Txt("PT", Store, "ALTIN", 28, Dim, TextAnchor.MiddleLeft); Place(pt.rectTransform, C, new Vector2(-260, 210), new Vector2(500, 40));
+            PackBtns = new Button[Iap.Packs.Length];
+            for (int i = 0; i < PackBtns.Length; i++)
+            {
+                int col = i % 2, row = i / 2; float x = PackBtns.Length % 2 == 1 && i == PackBtns.Length - 1 ? 0 : (col == 0 ? -248 : 248);
+                var b = Btn("", Store, C, new Vector2(x, 105 - row * 175), new Vector2(i == PackBtns.Length - 1 && PackBtns.Length % 2 == 1 ? 980 : 484, 160), false, 30); PackBtns[i] = b;
+                b.GetComponent<Image>().color = new Color(0.13f, 0.2f, 0.36f, 0.95f);
+                var lab = b.GetComponentInChildren<Text>(); lab.supportRichText = true; lab.lineSpacing = 0.95f;
+            }
+            RestoreBtn = Btn("SATIN ALIMLARI GERİ YÜKLE", Store, C, new Vector2(0, -470), new Vector2(980, 90), false, 26);
+            StoreBack = Btn("GERİ", Store, C, new Vector2(0, -590), new Vector2(500, 120), true);
+            StoreMsg = Txt("Msg", Store, "", 28, Accent); Place(StoreMsg.rectTransform, C, new Vector2(0, -700), new Vector2(980, 50));
+            var legal = Txt("Legal", Store, "Satın alımlar Apple / Google hesabından ödenir. Altın ve silahlar bu cihazda saklanır.", 20, Dim, TextAnchor.MiddleCenter, FontStyle.Normal); Place(legal.rectTransform, C, new Vector2(0, -780), new Vector2(980, 60));
+
+            Land(t, C, new Vector2(-640, 450), new Vector2(500, 90));
+            Land(StoreGold, C, new Vector2(620, 450), new Vector2(400, 60));
+            Land(kt, C, new Vector2(-640, 365), new Vector2(500, 40));
+            for (int i = 0; i < 2; i++) Land(KitBtns[i], C, new Vector2(-460, 240 - i * 220), new Vector2(880, 200));
+            Land(pt, C, new Vector2(180, 365), new Vector2(500, 40));
+            for (int i = 0; i < PackBtns.Length; i++)
+            {
+                int col = i % 2, row = i / 2; bool last = i == PackBtns.Length - 1 && PackBtns.Length % 2 == 1;
+                Land(PackBtns[i], C, new Vector2(last ? 460 : (col == 0 ? 245 : 675), 270 - row * 165), new Vector2(last ? 860 : 420, 150));
+            }
+            Land(RestoreBtn, C, new Vector2(-460, -230), new Vector2(880, 90));
+            Land(StoreBack, C, new Vector2(460, -350), new Vector2(420, 110));
+            Land(StoreMsg, C, new Vector2(-460, -330), new Vector2(880, 44));
+            Land(legal, C, new Vector2(0, -470), new Vector2(1700, 40));
         }
 
         void BuildLobby(RectTransform root)
@@ -466,7 +515,7 @@ namespace Duello
 
         public void ShowOnly(RectTransform s)
         {
-            foreach (var x in new[] { Menu, Lobby, Pause, End, Settings, Shop }) x.gameObject.SetActive(x == s);
+            foreach (var x in new[] { Menu, Lobby, Pause, End, Settings, Shop, Store }) x.gameObject.SetActive(x == s);
         }
     }
 

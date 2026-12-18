@@ -10,12 +10,13 @@ namespace Duello
 {
     public static class Iap
     {
-        public const string GoldS = "duello.gold.small", GoldM = "duello.gold.medium", GoldL = "duello.gold.large", Vip = "duello.vip";
-        public static readonly (string id, int gold, string name)[] Packs =
+        /// <summary>Altın paketleri (tüketilebilir).</summary>
+        public static readonly (string id, int gold)[] Packs =
         {
-            (GoldS, 1000, "1.000 ALTIN"), (GoldM, 3500, "3.500 ALTIN"), (GoldL, 9000, "9.000 ALTIN"),
+            ("duello.gold.100", 100), ("duello.gold.550", 550), ("duello.gold.1200", 1200), ("duello.gold.7000", 7000), ("duello.gold.15000", 15000),
         };
-        public const int VipGold = 2000;
+        /// <summary>Silah paketleri (tek seferlik).</summary>
+        public const string Founder = "duello.kit.founder", Deluxe = "duello.kit.deluxe";
 
         static PurchasingController s_C;
         static string s_Store;
@@ -40,13 +41,15 @@ namespace Duello
                 s_C.OnPurchaseFailed += (s, o) => { Message = o.FailureReason == PurchaseFailureReason.UserCancelled ? "" : "Satın alma tamamlanmadı."; Changed?.Invoke(); };
                 s_C.OnPurchasesFetched += (s, orders) =>
                 {
-                    foreach (var o in orders.ConfirmedOrders) foreach (var it in o.CartOrdered.Items()) if (it.Product.definition.id == Vip) Economy.SetVip(true);
+                    // geri yükleme / yeniden kurulum: tek seferlik paketlerin içeriği tekrar açılır (altın tekrar verilmez)
+                    foreach (var o in orders.ConfirmedOrders) foreach (var it in o.CartOrdered.Items()) ApplyKit(it.Product.definition.id, false);
                     Changed?.Invoke();
                 };
                 await s_C.Connect();
                 var defs = new List<ProductDefinition>();
                 foreach (var p in Packs) defs.Add(new ProductDefinition(p.id, ProductType.Consumable));
-                defs.Add(new ProductDefinition(Vip, ProductType.NonConsumable));
+                defs.Add(new ProductDefinition(Founder, ProductType.NonConsumable));
+                defs.Add(new ProductDefinition(Deluxe, ProductType.NonConsumable));
                 s_C.FetchProductsWithNoRetries(defs, s_Store);
             }
             catch (Exception e) { Message = "Mağaza açılamadı."; Debug.LogWarning("[Duello] IAP: " + e.Message); Changed?.Invoke(); }
@@ -57,12 +60,22 @@ namespace Duello
             foreach (var it in order.CartOrdered.Items())
             {
                 var id = it.Product.definition.id;
-                if (id == Vip) { if (!Economy.IsVip) Economy.AddGold(VipGold); Economy.SetVip(true); }
+                if (id == Founder || id == Deluxe) ApplyKit(id, true);
                 else foreach (var p in Packs) if (p.id == id) Economy.AddGold(p.gold);
             }
             s_C.ConfirmPurchase(order);
             Message = "Teşekkürler! Satın alma tamamlandı.";
             Changed?.Invoke();
+        }
+
+        static void ApplyKit(string id, bool fresh)
+        {
+            if (id != Founder && id != Deluxe) return;
+            bool first = !Economy.HasKit(id);
+            Economy.UnlockWeapon("ak"); Economy.UnlockWeapon("shotgun");
+            if (id == Deluxe) { Economy.UnlockWeapon("sniper"); Economy.GrantSkin("gold"); }
+            if (first && fresh) Economy.AddGold(id == Deluxe ? 300 : 100);
+            Economy.MarkKit(id);
         }
 
         public static string Price(string id)
