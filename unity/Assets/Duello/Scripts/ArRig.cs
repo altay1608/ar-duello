@@ -58,9 +58,19 @@ namespace Duello
             camGo.AddComponent<AudioListener>();
 
             var tpd = camGo.AddComponent<TrackedPoseDriver>();
-            tpd.positionInput = new InputActionProperty(new InputAction("pos", InputActionType.Value, "<XRHMD>/centerEyePosition", expectedControlType: "Vector3"));
-            tpd.rotationInput = new InputActionProperty(new InputAction("rot", InputActionType.Value, "<XRHMD>/centerEyeRotation", expectedControlType: "Quaternion"));
-            tpd.trackingStateInput = new InputActionProperty(new InputAction("state", InputActionType.Value, "<XRHMD>/trackingState", expectedControlType: "Integer"));
+            // telefonda AR cihazı "HandheldARInputDevice" olarak gelir; XRHMD yalnız gözlükler içindir.
+            // Bu bağlantı olmadan kamera dünyada hiç dönmüyordu: drone'lar ekrana yapışık kalıyordu.
+            var posA = new InputAction("pos", InputActionType.Value, "<HandheldARInputDevice>/devicePosition", expectedControlType: "Vector3");
+            posA.AddBinding("<XRHMD>/centerEyePosition");
+            var rotA = new InputAction("rot", InputActionType.Value, "<HandheldARInputDevice>/deviceRotation", expectedControlType: "Quaternion");
+            rotA.AddBinding("<XRHMD>/centerEyeRotation");
+            var stA = new InputAction("state", InputActionType.Value, "<HandheldARInputDevice>/trackingState", expectedControlType: "Integer");
+            stA.AddBinding("<XRHMD>/trackingState");
+            tpd.positionInput = new InputActionProperty(posA);
+            tpd.rotationInput = new InputActionProperty(rotA);
+            tpd.trackingStateInput = new InputActionProperty(stA);
+            tpd.trackingType = TrackedPoseDriver.TrackingType.RotationAndPosition;
+            tpd.updateType = TrackedPoseDriver.UpdateType.UpdateAndBeforeRender;
 
             CamMgr = camGo.AddComponent<ARCameraManager>();
             CamMgr.requestedFacingDirection = CameraFacingDirection.World;

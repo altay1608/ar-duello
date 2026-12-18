@@ -53,6 +53,9 @@ namespace Duello
             var safe = Rect("Safe", u.Root); Stretch(safe); safe.gameObject.AddComponent<SafeArea>();
 
             u.BuildHud(safe); u.BuildMenu(safe); u.BuildLobby(safe); u.BuildPause(safe); u.BuildEnd(safe); u.BuildSettings(safe); u.BuildShop(safe); u.BuildStore(safe); u.BuildAccount(safe);
+            // hasar kırmızısı ve flaş beyazı güvenli alana değil tüm ekrana yayılır (çentik kenarları dahil)
+            var fx = Rect("ScreenFx", u.Root); Stretch(fx); fx.SetSiblingIndex(0);
+            u.Hurt.transform.SetParent(fx, false); u.White.transform.SetParent(fx, false);
             foreach (var scr in new[] { u.Settings, u.Pause, u.End, u.Lobby, u.Store, u.AccountScr }) Skin.Grid(scr, 0.9f);
             cgo.AddComponent<Orient>();
             return u;
@@ -159,7 +162,7 @@ namespace Duello
             {
                 float dx = (x - N / 2f) / (N / 2f), dy = (y - N / 2f) / (N / 2f);
                 float r = Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dy)) * 0.6f + Mathf.Sqrt(dx * dx + dy * dy) * 0.4f;
-                tex.SetPixel(x, y, new Color(1, 1, 1, Mathf.SmoothStep(0, 1, (r - 0.45f) / 0.55f)));
+                tex.SetPixel(x, y, new Color(1, 1, 1, Mathf.Lerp(0.28f, 1f, Mathf.SmoothStep(0, 1, (r - 0.25f) / 0.75f))));   // tüm ekran kızarır, kenarlar koyu
             }
             tex.Apply(); return Sprite.Create(tex, new Rect(0, 0, N, N), new Vector2(0.5f, 0.5f));
         }
