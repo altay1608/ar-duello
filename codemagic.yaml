@@ -1,0 +1,83 @@
+# Duello: AR Laser Tag - mağaza derlemeleri (Capacitor).
+# Çalışması için Codemagic'te önceden tanımlı olması gerekenler:
+#   iOS    : App Store Connect entegrasyonu (aşağıdaki "app_store_connect" adıyla aynı) ve com.yalduz.duello için
+#            App Store dağıtım sertifikası + profili (Codemagic > Code signing identities).
+#   Android: "duello_keystore" adıyla yüklenmiş keystore; Play'e otomatik yükleme için
+#            GCLOUD_SERVICE_ACCOUNT_CREDENTIALS değişkenini içeren "google_play" grubu.
+workflows:
+  # Düello 2.0 (Unity). Xcode projesi Windows'taki Unity'den çıkarılır, parçalar halinde
+  # GitHub sürüm ekine (UNITY_RELEASE_TAG) yüklenir; burada indirilip derlenir ve TestFlight'a gönderilir.
+  unity-ios:
+    name: Duello 2.0 iOS (Unity)
+    max_build_duration: 90
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: apartman_asc
+    environment:
+      ios_signing:                           # "Apple ile Giriş" yetkili profil (18 Ara 2026 yenilendi)
+        provisioning_profiles:
+          - duello_app_store_2
+        certificates:
+          - apartman_distribution
+      vars:
+        UNITY_RELEASE_TAG: unity-ios-build
+      xcode: latest
+    scripts:
+      - name: Xcode projesini aç
+        script: |
+          set -e
+          mkdir -p $CM_BUILD_DIR/unityout && cd $CM_BUILD_DIR/unityout
+          cat $CM_BUILD_DIR/ci/ios.tar.zst.part* > ios.tar.zst
+          echo "$(cat $CM_BUILD_DIR/ci/sha256)  ios.tar.zst" | shasum -a 256 -c -
+          brew list zstd >/dev/null 2>&1 || brew install zstd
+          zstd -d -q ios.tar.zst -o ios.tar && tar xf ios.tar && rm -f ios.tar ios.tar.zst
+          ls ios
+      - name: CocoaPods (Google ile Giriş)
+        script: |
+          set -e
+          cd unityout/ios
+          if [ -f Podfile ]; then pod install --repo-update; fi
+          ls
+      - name: İmzalama profillerini uygula
+        script: xcode-project use-profiles --project unityout/ios/Unity-iPhone.xcodeproj
+      - name: Derleme numarası ve şifreleme beyanı
+        script: |
+          P=unityout/ios/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $((100 + PROJECT_BUILD_NUMBER))" $P
+          /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" $P || /usr/libexec/PlistBuddy -c "Set :ITSAppUsesNonExemptEncryption false" $P
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" -c "Print :CFBundleVersion" -c "Print :NSCameraUsageDescription" $P
+      - name: Derle
+        script: |
+          if [ -d unityout/ios/Unity-iPhone.xcworkspace ]; then SRC="--workspace unityout/ios/Unity-iPhone.xcworkspace"; else SRC="--project unityout/ios/Unity-iPhone.xcodeproj"; fi
+          xcode-project build-ipa $SRC --scheme Unity-iPhone \
+            --archive-flags="-destination 'generic/platform=iOS'"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true          # "Ekip" iç grubu her yeni sürümü otomatik alır
+        submit_to_app_store: false
+
+  unity-android:
+    name: Duello 2.0 Android (Unity)
+    max_build_duration: 20
+    instance_type: mac_mini_m2
+    environment:
+      android_signing:
+        - apartman_keystore
+      java: 21
+    scripts:
+      - name: AAB imzala
+        script: |
+          set -e
+          mkdir -p out
+          cp ci/Duello-unsigned.aab out/in.aab
+          cd out
+          zip -q -d in.aab 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.EC' 'META-INF/*.DSA' 'META-INF/MANIFEST.MF' || true
+          jarsigner -sigalg SHA256withRSA -digestalg SHA-256 -keystore "$CM_KEYSTORE_PATH" -storepass "$CM_KEYSTORE_PASSWORD" -keypass "$CM_KEY_PASSWORD" -signedjar Duello-signed.aab in.aab "$CM_KEY_ALIAS"
+          jarsigner -verify Duello-signed.aab | tail -1
+          keytool -printcert -jarfile Duello-signed.aab | grep -i "SHA1\|Owner" | head -3
+    artifacts:
+      - out/Duello-signed.aab
