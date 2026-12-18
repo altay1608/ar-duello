@@ -209,10 +209,12 @@ namespace Duello
             float idle = 1 - Ads * 0.8f, dip = Mathf.Sin(Mathf.Min(1, Swap) * Mathf.PI) * 0.26f;
             float pf = asp < 1 ? (1 - Ads) * Mathf.Clamp01((1 - asp) * 2.2f) : 0;
             var po = Weapons.PortraitOff;
+            // dikeyde ekran dar: nişan alırken silah biraz daha ileri gider ki gövdesi görüşü kapatmasın
+            float pa = asp < 1 ? Ads * Mathf.Clamp01((1 - asp) * 2.2f) : 0;
             m_Pivot.localPosition = new Vector3(
                 w.AdsOff.x * Ads + po.x * pf + Mathf.Sin(t * 1.3f) * 0.0015f * idle + m_Sway.x,
                 w.AdsOff.y * Ads + po.y * pf + Mathf.Sin(t * 2.1f) * 0.0012f * idle + m_Sway.y - dip,
-                w.AdsOff.z * Ads + po.z * pf - Kick * 0.012f * (1 - Ads * 0.5f) + m_SwP.z);
+                w.AdsOff.z * Ads + po.z * pf + 0.08f * pa - Kick * 0.012f * (1 - Ads * 0.5f) + m_SwP.z);
             // aşağı bakınca silah gövdeye doğru iner, namlu yere döner (videodaki gibi)
             float fy = m_Cam.forward.y;
             float lowT = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.45f, -0.85f, fy)) * (1f - Ads);
