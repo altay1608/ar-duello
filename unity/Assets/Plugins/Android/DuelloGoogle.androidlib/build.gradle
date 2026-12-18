@@ -1,0 +1,29 @@
+// Düello: Google ile giriş (Android Credential Manager). Unity bu klasörü gradle alt projesi olarak ekler.
+apply plugin: 'com.android.library'
+
+dependencies {
+    implementation 'androidx.credentials:credentials:1.3.0'
+    implementation 'androidx.credentials:credentials-play-services-auth:1.3.0'
+    implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'
+}
+
+android {
+    namespace "com.yalduz.duello.google"
+    compileSdk {
+        version release(getProperty("unity.compileSdkVersionMajor") as int)
+    }
+    buildToolsVersion getProperty("unity.buildToolsVersion")
+
+    compileOptions {
+        sourceCompatibility JavaVersion.valueOf(getProperty("unity.javaCompatibilityVersion"))
+        targetCompatibility JavaVersion.valueOf(getProperty("unity.javaCompatibilityVersion"))
+    }
+
+    defaultConfig {
+        minSdk getProperty("unity.minSdkVersion") as int
+        targetSdk getProperty("unity.targetSdkVersion") as int
+        consumerProguardFiles 'proguard-rules.pro'
+    }
+
+    lint { abortOnError false }
+}

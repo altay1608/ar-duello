@@ -1,4 +1,4 @@
-// Oyuncu hesabı: Unity Authentication + telefonun kendi girişi (iPhone: Apple, Android: Google Play Games)
+// Oyuncu hesabı: Unity Authentication + telefonun kendi girişi (iPhone: Apple, Android: Google hesap seçici)
 // + yedek olarak Unity Player Accounts (Google / e-posta) + Cloud Save.
 // Açılışta oyuncu sessizce anonim oturum açar (ilerleme sunucuya da yazılır); "Giriş yap" Unity Player Accounts
 // sayfasını açar, hesap bu oyuncuya bağlanır. Hesap başka cihazda/eski kurulumda kullanılmışsa o oyuncuya geçilir
@@ -71,8 +71,8 @@ namespace Duello
             {
 #if UNITY_IOS && !UNITY_EDITOR
                 return AppleAuth.AppleAuthManager.IsCurrentPlatformSupported;
-#elif UNITY_ANDROID && !UNITY_EDITOR && DUELLO_GPGS
-                return true;
+#elif UNITY_ANDROID && !UNITY_EDITOR
+                return !string.IsNullOrEmpty(GoogleWebClientId);
 #else
                 return false;
 #endif
@@ -94,8 +94,8 @@ namespace Duello
             Busy = true; Message = ""; Raise();
 #if UNITY_IOS && !UNITY_EDITOR
             AppleLogin();
-#elif UNITY_ANDROID && !UNITY_EDITOR && DUELLO_GPGS
-            PlayGamesLogin();
+#elif UNITY_ANDROID && !UNITY_EDITOR
+            GoogleLogin();
 #endif
         }
 
@@ -121,23 +121,36 @@ namespace Duello
         }
 #endif
 
-#if UNITY_ANDROID && !UNITY_EDITOR && DUELLO_GPGS
-        static void PlayGamesLogin()
+/// <summary>Google Cloud "Duello Giris" projesindeki Web OAuth istemcisi (Unity'deki Google sağlayıcısıyla aynı).</summary>
+        const string GoogleWebClientId = "1059099025708-rpbe5bb1m0d0ajkiq4b0rcarqgupjrap.apps.googleusercontent.com";
+
+#if UNITY_ANDROID && !UNITY_EDITOR
+        // Java tarafı cevabı kendi iş parçacığında verir; ana döngüde (Tick) işlenir.
+        static volatile bool s_GDone; static string s_GToken, s_GErr;
+        class GoogleCallback : AndroidJavaProxy
+        {
+            public GoogleCallback() : base("com.yalduz.duello.google.GoogleSignIn$Callback") { }
+            public void onResult(string idToken, string error) { s_GToken = idToken; s_GErr = error; s_GDone = true; }
+        }
+
+        static void GoogleLogin()
         {
             try
             {
-                GooglePlayGames.PlayGamesPlatform.Activate();
-                GooglePlayGames.PlayGamesPlatform.Instance.ManuallyAuthenticate(status =>
-                {
-                    if (status != GooglePlayGames.BasicApi.SignInStatus.Success) { Fail("Google girişi tamamlanmadı.", status.ToString()); return; }
-                    GooglePlayGames.PlayGamesPlatform.Instance.RequestServerSideAccess(true, code =>
-                    {
-                        if (string.IsNullOrEmpty(code)) { Fail("Google girişi tamamlanmadı.", "sunucu kodu yok"); return; }
-                        Complete(a => a.LinkWithGooglePlayGamesAsync(code), a => a.SignInWithGooglePlayGamesAsync(code));
-                    });
-                });
+                var act = UnityEngine.Android.AndroidApplication.currentActivity;
+                using var cls = new AndroidJavaClass("com.yalduz.duello.google.GoogleSignIn");
+                cls.CallStatic("signIn", act, GoogleWebClientId, new GoogleCallback());
             }
             catch (Exception e) { Fail("Google girişi açılamadı.", e.Message); }
+        }
+
+        static void GoogleTick()
+        {
+            if (!s_GDone) return;
+            s_GDone = false;
+            var tok = s_GToken; s_GToken = null;
+            if (!string.IsNullOrEmpty(tok)) Complete(a => a.LinkWithGoogleAsync(tok), a => a.SignInWithGoogleAsync(tok));
+            else Fail(s_GErr != null && s_GErr.Contains("Cancel") ? "Google girişi iptal edildi." : "Google girişi tamamlanmadı.", s_GErr);
         }
 #endif
 
@@ -242,6 +255,8 @@ namespace Duello
         {
 #if UNITY_IOS && !UNITY_EDITOR
             s_Apple?.Update();
+#elif UNITY_ANDROID && !UNITY_EDITOR
+            GoogleTick();
 #endif
             if (s_Dirty && !s_Saving && Ready && Time.realtimeSinceStartup - s_DirtyAt > 3f) _ = Push();
         }

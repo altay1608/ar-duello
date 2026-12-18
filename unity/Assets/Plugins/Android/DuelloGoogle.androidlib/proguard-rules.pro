@@ -1,0 +1,4 @@
+-keep class com.yalduz.duello.google.** { *; }
+-keep interface com.yalduz.duello.google.** { *; }
+-keep class com.google.android.libraries.identity.googleid.** { *; }
+-keep class androidx.credentials.** { *; }
