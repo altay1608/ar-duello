@@ -545,12 +545,12 @@ namespace Duello
             {
                 var b = Btn("", Bundle, C, new Vector2(-560 + i * 270, -252), new Vector2(255, 150), false, 20); BundleTiles[i] = b;
                 if (Skin.Get("card") != null) Skin.Set(b.GetComponent<Image>(), "card"); else b.GetComponent<Image>().color = new Color(0.1f, 0.16f, 0.3f, 1f);
-                var sw = Img("Swatch", b.transform, Color.white, Skin.Get("card_gold")); sw.type = Image.Type.Sliced; Stretch(sw.rectTransform, 40, 22, 40, 22); BundleSwatch[i] = sw;
+                var sw = Img("Swatch", b.transform, Color.white, GoldPlate()); Stretch(sw.rectTransform, 74, 40, 74, 14); BundleSwatch[i] = sw;
                 var ir = Rect("Gun", b.transform); Stretch(ir, 6, 18, 6, 4);
                 var ri = ir.gameObject.AddComponent<RawImage>(); ri.raycastTarget = false; BundleIcons[i] = ri;
                 var lab = b.GetComponentInChildren<Text>(); lab.alignment = TextAnchor.LowerLeft; lab.color = new Color(1, 1, 1, 0.7f);
                 var lr2 = (RectTransform)lab.transform; lr2.offsetMin = new Vector2(14, 8); lr2.offsetMax = new Vector2(-10, 0); BundleTileTxt[i] = lab;
-                var sel = Img("Sel", b.transform, new Color(0.3f, 0.6f, 1f, 1f), Skin.Get("card_sel")); sel.type = Image.Type.Sliced; Stretch(sel.rectTransform, -4, -4, -4, -4); BundleSel[i] = sel;
+                var sel = Img("Sel", b.transform, new Color(0.3f, 0.6f, 1f, 1f), Skin.Get("card_sel")); sel.type = Image.Type.Sliced; Stretch(sel.rectTransform, -4, -4, -4, -4); sel.transform.SetAsFirstSibling(); BundleSel[i] = sel;
                 if (sel.sprite == null) { sel.color = new Color(0.3f, 0.6f, 1f, 0.35f); }
             }
             BundleCoin = Txt("Coin", Bundle, "+300", 52, Color.white, TextAnchor.MiddleLeft, FontStyle.BoldAndItalic); CoinBadge(BundleCoin);
@@ -558,6 +558,27 @@ namespace Duello
             BundleBuy = Btn("SATIN AL", Bundle, C, new Vector2(0, -420), new Vector2(1600, 118), true, 44);
             if (Skin.Get("btn_blue") != null) Skin.Set(BundleBuy, "btn_blue", Color.white);
             Bundle.gameObject.SetActive(false);
+        }
+
+        /// <summary>Altın kaplama örneği: fırçalanmış altın plaka, çapraz parlama.</summary>
+        static Sprite s_Gold;
+        static Sprite GoldPlate()
+        {
+            if (s_Gold) return s_Gold;
+            const int W = 128, H = 128; var t = new Texture2D(W, H, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "gold plate" };
+            var px = new Color32[W * H];
+            for (int y = 0; y < H; y++)
+            for (int x = 0; x < W; x++)
+            {
+                float u = x / (float)W, v = y / (float)H;
+                float g = Mathf.Lerp(0.72f, 1.0f, v) * (0.94f + 0.06f * Mathf.PerlinNoise(x * 0.9f, y * 0.04f));   // fırça izi
+                float d = Mathf.Abs((u - v) - 0.18f); float sheen = Mathf.Clamp01(1 - d / 0.05f) * 0.55f + Mathf.Clamp01(1 - Mathf.Abs((u - v) + 0.25f) / 0.015f) * 0.35f;
+                var c = new Color(0.86f * g, 0.62f * g, 0.22f * g) + new Color(1f, 0.9f, 0.6f) * sheen;
+                float e = Mathf.Min(Mathf.Min(x, W - 1 - x), Mathf.Min(y, H - 1 - y)); if (e < 2) c *= 0.6f;
+                c.a = 1; px[y * W + x] = c;
+            }
+            t.SetPixels32(px); t.Apply(false, true);
+            return s_Gold = Sprite.Create(t, new Rect(0, 0, W, H), new Vector2(0.5f, 0.5f), 100);
         }
 
         void BuildAccount(RectTransform root)

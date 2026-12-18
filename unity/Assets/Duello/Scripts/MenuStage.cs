@@ -215,9 +215,9 @@ namespace Duello
                 m_Turn.localRotation = Quaternion.Euler(Mathf.Sin(m_T * 0.4f) * 4f, Mathf.Sin(m_T * 0.55f) * 24f, 0);
                 m_Turn.localPosition = new Vector3(0, 1.12f + Mathf.Sin(m_T * 1.3f) * 0.01f, 0);
                 int gi = Array.FindIndex(Guns, g => g.key == m_ForceGun); float len = gi >= 0 ? Guns[gi].len : 1.5f;
-                var sc = m_Cam.transform; float dist = Mathf.Max(1.05f, len * 1.3f);
-                sc.localPosition = new Vector3(0, 1.14f, dist); sc.LookAt(m_Root.TransformPoint(new Vector3(0, 1.12f, 0)));
-                m_Cam.lensShift = new Vector2(0, -0.13f); m_Cam.fieldOfView = 38f;
+                var sc = m_Cam.transform; float dist = Mathf.Max(1.35f, len * 1.8f);
+                sc.localPosition = new Vector3(0, 1.16f, -dist);   // arka taraftan: namlu sağa bakar sc.LookAt(m_Root.TransformPoint(new Vector3(0, 1.12f, 0)));
+                m_Cam.lensShift = new Vector2(0, -0.12f); m_Cam.fieldOfView = 38f;
                 return;
             }
             m_Turn.Rotate(0, dt * 26f, 0, Space.Self);
@@ -251,12 +251,12 @@ namespace Duello
             var rig = new GameObject("Icon Rig").transform; rig.SetParent(transform, false); rig.position = Origin + new Vector3(40, 0, 0);
             m_IconPivot = new GameObject("Icon Pivot").transform; m_IconPivot.SetParent(rig, false);
             var cg = new GameObject("Icon Camera"); cg.transform.SetParent(rig, false);
-            cg.transform.localPosition = new Vector3(0, 0, 5); cg.transform.localRotation = Quaternion.Euler(0, 180, 0);
+            cg.transform.localPosition = new Vector3(0, 0, -5); cg.transform.localRotation = Quaternion.identity;   // namlu sağa
             m_IconCam = cg.AddComponent<Camera>(); m_IconCam.enabled = false; m_IconCam.orthographic = true;
             m_IconCam.clearFlags = CameraClearFlags.SolidColor; m_IconCam.backgroundColor = new Color(0, 0, 0, 0);
             m_IconCam.cullingMask = 1 << IconLayer; m_IconCam.nearClipPlane = 0.1f; m_IconCam.farClipPlane = 12f; m_IconCam.allowHDR = false;
             // stüdyo ışığı: önden üstten anahtar, yandan dolgu, arkadan kenar (vitrin sahnesini de aydınlatır)
-            foreach (var (rot, c, i) in new[] { (new Vector3(38, 165, 0), new Color(1f, 0.96f, 0.9f), 1.25f), (new Vector3(8, 225, 0), new Color(0.6f, 0.72f, 1f), 0.55f), (new Vector3(25, 20, 0), new Color(1f, 0.85f, 0.6f), 0.9f) })
+            foreach (var (rot, c, i) in new[] { (new Vector3(40, 20, 0), new Color(1f, 0.95f, 0.86f), 0.95f), (new Vector3(5, -50, 0), new Color(0.55f, 0.68f, 1f), 0.35f), (new Vector3(20, 190, 0), new Color(1f, 0.82f, 0.55f), 0.8f) })
             {
                 var l = new GameObject("Icon Light").AddComponent<Light>(); l.transform.SetParent(rig, false); l.transform.rotation = Quaternion.Euler(rot);
                 l.type = LightType.Directional; l.color = c; l.intensity = i; l.cullingMask = 1 << IconLayer; l.shadows = LightShadows.None;
@@ -275,7 +275,7 @@ namespace Duello
             if (!rt) { rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4, name = "icon " + id }; rt.Create(); m_Icons[id] = rt; }
             var par = hd.parent; bool act = hd.gameObject.activeSelf; var lp = hd.localPosition; var lr = hd.localRotation; var ls = hd.localScale; int layer = hd.gameObject.layer;
             hd.SetParent(m_IconPivot, false); hd.localPosition = Vector3.zero; hd.localRotation = Quaternion.identity; hd.localScale = Vector3.one; hd.gameObject.SetActive(true);
-            m_IconPivot.localRotation = Quaternion.Euler(6, -8, 0);
+            m_IconPivot.localRotation = Quaternion.Euler(-6, 8, 0);
             SetLayer(hd, IconLayer);
             var model = hd.GetChild(0).GetChild(0).gameObject; Economy.Apply(model, key, skin);
             m_IconCam.aspect = w / (float)h; m_IconCam.orthographicSize = Guns[i].len * 0.53f / m_IconCam.aspect;
