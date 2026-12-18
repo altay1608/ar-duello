@@ -213,11 +213,11 @@ namespace Duello
             if (Showcase)
             {
                 if (m_Cur && m_Cur.gameObject.layer != IconLayer) SetLayer(m_Cur, IconLayer);
-                m_Turn.localRotation = Quaternion.Euler(Mathf.Sin(m_T * 0.4f) * 4f, Mathf.Sin(m_T * 0.55f) * 24f, 0);
+                m_Turn.localRotation = Quaternion.Euler(0, 180f + Mathf.Sin(m_T * 0.55f) * 24f, Mathf.Sin(m_T * 0.4f) * 3f);   // namlu sağa
                 m_Turn.localPosition = new Vector3(0, 1.12f + Mathf.Sin(m_T * 1.3f) * 0.01f, 0);
                 int gi = Array.FindIndex(Guns, g => g.key == m_ForceGun); float len = gi >= 0 ? Guns[gi].len : 1.5f;
                 var sc = m_Cam.transform; float dist = Mathf.Max(1.35f, len * 1.8f);
-                sc.localPosition = new Vector3(0, 1.16f, -dist);   // arka taraftan: namlu sağa bakar sc.LookAt(m_Root.TransformPoint(new Vector3(0, 1.12f, 0)));
+                sc.localPosition = new Vector3(0, 1.16f, dist); sc.LookAt(m_Root.TransformPoint(new Vector3(0, 1.12f, 0)));
                 m_Cam.lensShift = new Vector2(0, -0.12f); m_Cam.fieldOfView = 38f;
                 return;
             }
