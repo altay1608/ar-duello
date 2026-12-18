@@ -21,6 +21,7 @@ namespace Duello
         };
 
         public Func<bool> Visible;
+        public string Debug() => $"show={Showcase} on={m_On} cam={(m_Cam ? m_Cam.transform.localPosition.ToString() + " mask=" + m_Cam.cullingMask + " en=" + m_Cam.enabled : "-")} cur={(m_Cur ? m_Cur.name + " L" + m_Cur.gameObject.layer + " act=" + m_Cur.gameObject.activeInHierarchy + " sc=" + m_Cur.localScale + " par=" + m_Cur.parent.name : "-")} force={m_ForceGun}";
         /// <summary>Paket penceresi: sadece silah, temiz lacivert zemin, yandan görünüm, hafif salınım.</summary>
         public bool Showcase;
         bool m_WasShow;
