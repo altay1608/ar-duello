@@ -11,7 +11,8 @@ namespace Duello.EditorTools
         const BindingFlags All = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
 
         [MenuItem("Duello/Oyun penceresi: telefon dikey")]
-        public static void Portrait() => Set(1080, 1920, "Duello dikey");
+        public static void Portrait() => Set(1080, 2340, "Duello dikey uzun");
+        public static void Portrait169() => Set(1080, 1920, "Duello dikey");
 
         [MenuItem("Duello/Oyun penceresi: telefon yatay")]
         public static void Landscape() => Set(1920, 1080, "Duello yatay");
