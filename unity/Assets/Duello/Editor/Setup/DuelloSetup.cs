@@ -201,6 +201,32 @@ namespace Duello.EditorTools
         [MenuItem("Duello/5 - iOS Xcode projesi")]
         public static void BuildIos() => Build(BuildTarget.iOS, "Builds/ios", false);
 
+        // Unity Player Accounts girişinden dönüş için URL şeması. Paketin kendi iOS adımı yalnızca editör iOS'a
+        // geçiriliyken derlenir; biz Android'deyken iOS çıkardığımız için aynı kaydı burada yapıyoruz.
+        static void PatchIosPlist(string path)
+        {
+            var file = Path.Combine(path, "Info.plist");
+            if (!File.Exists(file)) return;
+            var txt = File.ReadAllText(file);
+            if (txt.Contains("<string>unitydl</string>")) return;
+            var host = "com.unityplayeraccounts." + Application.cloudProjectId;
+            var entry = "\t<key>CFBundleURLTypes</key>\n\t<array>\n\t\t<dict>\n\t\t\t<key>CFBundleURLName</key>\n\t\t\t<string>" + host +
+                        "</string>\n\t\t\t<key>CFBundleURLSchemes</key>\n\t\t\t<array>\n\t\t\t\t<string>unitydl</string>\n\t\t\t</array>\n\t\t</dict>\n\t</array>\n";
+            if (txt.Contains("<key>CFBundleURLTypes</key>"))
+            {
+                // var olan diziye ekle
+                var i = txt.IndexOf("<key>CFBundleURLTypes</key>"); var a = txt.IndexOf("<array>", i) + "<array>".Length;
+                txt = txt.Insert(a, "\n\t\t<dict>\n\t\t\t<key>CFBundleURLName</key>\n\t\t\t<string>" + host + "</string>\n\t\t\t<key>CFBundleURLSchemes</key>\n\t\t\t<array>\n\t\t\t\t<string>unitydl</string>\n\t\t\t</array>\n\t\t</dict>");
+            }
+            else
+            {
+                var end = txt.LastIndexOf("</dict>");
+                txt = txt.Insert(end, entry);
+            }
+            File.WriteAllText(file, txt);
+            Debug.Log("[Duello] iOS Info.plist: Player Accounts URL şeması eklendi (" + host + ")");
+        }
+
         static void Build(BuildTarget target, string path, bool aab)
         {
             Setup();
@@ -208,6 +234,7 @@ namespace Duello.EditorTools
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
             var opts = new BuildPlayerOptions { scenes = new[] { Scene }, locationPathName = path, target = target, options = BuildOptions.None };
             var r = BuildPipeline.BuildPlayer(opts);
+            if (target == BuildTarget.iOS && r.summary.result == BuildResult.Succeeded) PatchIosPlist(path);
             var msg = $"[Duello] Derleme {target}: {r.summary.result} · {r.summary.totalSize / 1048576f:F1} MB · {r.summary.totalErrors} hata · {path}";
             if (r.summary.result == BuildResult.Succeeded) Debug.Log(msg); else Debug.LogError(msg);
             if (Application.isBatchMode) EditorApplication.Exit(r.summary.result == BuildResult.Succeeded ? 0 : 1);
