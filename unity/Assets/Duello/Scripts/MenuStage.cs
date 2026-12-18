@@ -213,8 +213,11 @@ namespace Duello
             ct.LookAt(m_Root.TransformPoint(new Vector3(0, 1.08f, 0)));
             ct.Rotate(0, 0, Mathf.Sin(m_T * 1.9f) * 0.12f, Space.Self);
             // dikeyde uzun telefonlarda menü alta yaslanır, sahne üstte kalsın diye daha çok yukarı kaydır
-            float tall = Mathf.Max(0f, Screen.height / (float)Mathf.Max(1, Screen.width) - 16f / 9f);
-            m_Cam.lensShift = land ? new Vector2(0.15f, 0) : new Vector2(0, -0.26f - tall * 0.55f);
+            // fiziksel kamera genişliğe oturur: dikeyde görünen yükseklik = sensör genişliği x en-boy; kaydırma sensör yüksekliği cinsinden
+            float asp = Screen.height / (float)Mathf.Max(1, Screen.width);
+            float up = Mathf.Lerp(0.097f, 0.215f, Mathf.InverseLerp(16f / 9f, 2.17f, asp)); // karenin ne kadarı yukarı
+            float k = m_Cam.sensorSize.x / Mathf.Max(0.01f, m_Cam.sensorSize.y);
+            m_Cam.lensShift = land ? new Vector2(0.15f, 0) : new Vector2(0, -up * k * asp);
             m_Cam.fieldOfView = 38f;
         }
 
