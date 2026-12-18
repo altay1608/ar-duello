@@ -144,6 +144,18 @@ namespace Duello
             u.RestoreBtn.onClick.AddListener(Iap.Restore);
             Iap.Changed += () => { if (u.Store.gameObject.activeInHierarchy) RenderStore(); if (u.Shop.gameObject.activeInHierarchy) RenderShop(); };
             Iap.Init();
+            // hesap
+            u.AccBtn.onClick.AddListener(() => { m_AccFrom = u.Settings.gameObject.activeSelf ? u.Settings : u.Menu; m_DelArm = -10; u.ShowOnly(u.AccountScr); RenderAccount(); });
+            u.AccBack.onClick.AddListener(() => { u.ShowOnly(m_AccFrom ? m_AccFrom : u.Menu); RenderProfile(); RenderGold(); });
+            u.AccSignIn.onClick.AddListener(() => { if (Account.Linked) Account.SignOut(); else Account.SignIn(); });
+            u.AccPortal.onClick.AddListener(Account.OpenPortal);
+            u.AccDelete.onClick.AddListener(() =>
+            {
+                if (Time.unscaledTime - m_DelArm > 5f) { m_DelArm = Time.unscaledTime; Sfx.Play("ui_error", 0.5f); RenderAccount(); return; }
+                m_DelArm = -10; Account.DeleteAccount();
+            });
+            Account.Changed += () => { RenderAccount(); RenderProfile(); RenderGold(); };
+            Account.Start();
             Economy.Changed += () => { RenderGold(); m_Gun.ApplySkins(); };
         }
         bool m_ReadyFlag; float m_EnterT;
@@ -295,6 +307,22 @@ namespace Duello
         static string RankOf(int lvl) => Ranks[Mathf.Clamp((lvl - 1) / 3, 0, Ranks.Length - 1)];
         int ProfileXp { get => PlayerPrefs.GetInt("xp", 0); set => PlayerPrefs.SetInt("xp", value); }
         void AddXp(int n) => m_Xp += n;
+        RectTransform m_AccFrom; float m_DelArm = -10;
+        void RenderAccount()
+        {
+            var u = m_Ui;
+            u.AccStatus.text = Account.Status;
+            u.AccMsg.text = Account.Message;
+            u.AccSignIn.GetComponentInChildren<Text>().text = Account.Linked ? "ÇIKIŞ YAP" : "GİRİŞ YAP";
+            Skin.Set(u.AccSignIn, Account.Linked ? "btn_dark" : "btn_gold", Account.Linked ? Color.white : Ui.DarkInk);
+            u.AccSignIn.interactable = Account.Ready && !Account.Busy;
+            u.AccPortal.gameObject.SetActive(Account.Linked);
+            bool armed = Time.unscaledTime - m_DelArm <= 5f;
+            u.AccDelete.GetComponentInChildren<Text>().text = armed ? "EMİN MİSİN? SİL" : "HESABI SİL";
+            u.AccDelete.interactable = Account.Ready && !Account.Busy;
+            if (armed) u.AccMsg.text = "Hesabın ve sunucudaki ilerlemen kalıcı olarak silinir. Onaylamak için tekrar bas.";
+        }
+
         void RenderProfile()
         {
             var lvl = LevelOf(ProfileXp);
@@ -595,6 +623,8 @@ namespace Duello
         void Update()
         {
             float dt = Time.unscaledDeltaTime;
+            Account.Tick();
+            if (m_DelArm > 0 && Time.unscaledTime - m_DelArm > 5f) { m_DelArm = -10; if (m_Ui.AccountScr.gameObject.activeSelf) RenderAccount(); }
             UpdateFx(dt);
             if (m_Ui.Settings.gameObject.activeSelf)
             {

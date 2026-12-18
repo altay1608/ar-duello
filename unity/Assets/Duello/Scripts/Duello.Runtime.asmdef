@@ -11,7 +11,10 @@
         "Unity.InputSystem",
         "glTFast",
         "Unity.Purchasing",
-        "Unity.Services.Core"
+        "Unity.Services.Core",
+        "Unity.Services.Authentication",
+        "Unity.Services.Authentication.PlayerAccounts",
+        "Unity.Services.CloudSave"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

@@ -48,6 +48,7 @@ namespace Duello.EditorTools
                     case "stop": EditorApplication.ExitPlaymode(); break;
                     case "refresh": AssetDatabase.Refresh(); break;
                     case "link": Link(); break;
+                    case "pasettings": PlayerAccountsSettings(); break;
                     case "cloud": Out($"bulut: proje={CloudProjectSettings.projectId} ad={CloudProjectSettings.projectName} org={CloudProjectSettings.organizationKey} kullanıcı={CloudProjectSettings.userName}"); break;
                     case "reimport": DuelloSetup.ReimportModels(); break;
                     case "retex": AssetDatabase.ImportAsset("Assets/Resources/Models3D", ImportAssetOptions.ImportRecursive | ImportAssetOptions.ForceUpdate); break;
@@ -81,6 +82,26 @@ namespace Duello.EditorTools
             bind.Invoke(inst, new object[] { CloudProject, CloudName, CloudOrg });
             AssetDatabase.SaveAssets();
             Out($"bağlandı: proje={CloudProjectSettings.projectId} org={CloudProjectSettings.organizationKey}");
+        }
+
+        // Unity Player Accounts ayarı (Resources/UnityPlayerAccountSettings.asset): panelden alınan istemci kimliği
+        const string PaClientId = "a6b0606a-764e-4598-a922-d52884a3b603";
+        static void PlayerAccountsSettings()
+        {
+            var t = Type.GetType("Unity.Services.Authentication.PlayerAccounts.UnityPlayerAccountSettings, Unity.Services.Authentication.PlayerAccounts");
+            if (t == null) { Out("Player Accounts paketi bulunamadı"); return; }
+            const string path = "Assets/Resources/UnityPlayerAccountSettings.asset";
+            var so = AssetDatabase.LoadAssetAtPath(path, t) as ScriptableObject;
+            if (so == null)
+            {
+                so = ScriptableObject.CreateInstance(t);
+                Directory.CreateDirectory("Assets/Resources");
+                AssetDatabase.CreateAsset(so, path);
+            }
+            var f = t.GetField("clientId", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
+            f.SetValue(so, PaClientId);
+            EditorUtility.SetDirty(so); AssetDatabase.SaveAssets();
+            Out("Player Accounts istemci kimliği yazıldı: " + f.GetValue(so));
         }
 
         static void Out(string s) => File.AppendAllText(OutFile, $"[{DateTime.Now:HH:mm:ss}] {s}\n");

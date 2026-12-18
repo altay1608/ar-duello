@@ -29,7 +29,7 @@ namespace Duello
         public static async void Init()
         {
             if (s_Starting) return; s_Starting = true;
-            try { await UnityServices.InitializeAsync(); } catch (Exception e) { Debug.LogWarning("[Duello] UGS: " + e.Message); }
+            try { await Account.InitServices(); } catch (Exception e) { Debug.LogWarning("[Duello] UGS: " + e.Message); }
             try
             {
                 s_Store = UnityIAPServices.GetDefaultStore();

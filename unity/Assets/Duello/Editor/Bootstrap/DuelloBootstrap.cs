@@ -24,6 +24,8 @@ namespace Duello.EditorTools
             "com.unity.inputsystem",
             "com.unity.mathematics",
             "com.unity.purchasing",
+            "com.unity.services.authentication",
+            "com.unity.services.cloudsave",
         };
 
         static ListRequest s_List;

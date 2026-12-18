@@ -21,7 +21,8 @@ namespace Duello
         public static readonly Color DarkInk = new Color(0.16f, 0.09f, 0.0f);
         public static readonly Color Accent = new(1f, 0.83f, 0.25f), Red = new(1f, 0.25f, 0.2f), Dim = new(1, 1, 1, 0.55f), Panel = new(0, 0, 0, 0.55f);
 
-        public RectTransform Root, Menu, Lobby, Hud, Pause, End, Settings, Shop, Store;
+        public RectTransform Root, Menu, Lobby, Hud, Pause, End, Settings, Shop, Store, AccountScr;
+        public Text AccStatus, AccMsg; public Button AccBtn, AccSignIn, AccDelete, AccBack, AccPortal;
         // mağaza
         public Text GoldTxt, ShopGold, ShopName, ShopMsg, SkinTitle, StoreGold, StoreMsg; public Button ShopBtn, StoreBtn, ShopAction, ShopBack, BuyGoldBtn, StoreBack, RestoreBtn; public Button[] KitBtns, PackBtns; public Image[] StatBars; public Image[] ShopLocks = new Image[4]; public Text[] StatVals; public Button[] ShopGuns = new Button[4], ShopSkins; public Image[] ShopSwatch;
         // menü
@@ -51,8 +52,8 @@ namespace Duello
             u.Root = cgo.GetComponent<RectTransform>();
             var safe = Rect("Safe", u.Root); Stretch(safe); safe.gameObject.AddComponent<SafeArea>();
 
-            u.BuildHud(safe); u.BuildMenu(safe); u.BuildLobby(safe); u.BuildPause(safe); u.BuildEnd(safe); u.BuildSettings(safe); u.BuildShop(safe); u.BuildStore(safe);
-            foreach (var scr in new[] { u.Settings, u.Pause, u.End, u.Lobby, u.Store }) Skin.Grid(scr, 0.9f);
+            u.BuildHud(safe); u.BuildMenu(safe); u.BuildLobby(safe); u.BuildPause(safe); u.BuildEnd(safe); u.BuildSettings(safe); u.BuildShop(safe); u.BuildStore(safe); u.BuildAccount(safe);
+            foreach (var scr in new[] { u.Settings, u.Pause, u.End, u.Lobby, u.Store, u.AccountScr }) Skin.Grid(scr, 0.9f);
             cgo.AddComponent<Orient>();
             return u;
         }
@@ -244,6 +245,12 @@ namespace Duello
             Land(GoldTxt, new Vector2(0, 1), new Vector2(740, -70), new Vector2(300, 60));
             GoldTxt.alignment = TextAnchor.MiddleLeft;
             CoinBadge(GoldTxt);
+            AccBtn = Btn("", Menu, new Vector2(1, 1), new Vector2(-75, -80), new Vector2(100, 90), false, 24);
+            var ai = Skin.Icon((RectTransform)AccBtn.transform, "ic_singleplayer", 52, 0, false);
+            if (ai) { var air = ai.rectTransform; air.anchorMin = air.anchorMax = new Vector2(0.5f, 0.5f); air.pivot = new Vector2(0.5f, 0.5f); air.anchoredPosition = Vector2.zero; }
+            else AccBtn.GetComponentInChildren<Text>().text = "HESAP";
+            Land(AccBtn, new Vector2(1, 1), new Vector2(-70, -70), new Vector2(100, 85));
+            ((RectTransform)GoldTxt.transform).GetComponent<Dual>().PPos = new Vector2(-230, -80);
             Skin.Icon((RectTransform)SetBtn.transform, "ic_gear", 46, 20);
             Skin.Icon((RectTransform)Solo.transform, "ic_singleplayer", 60, 40, false, DarkInk);
             Skin.Icon((RectTransform)Range.transform, "ic_target", 56, 40, false);
@@ -503,6 +510,39 @@ namespace Duello
             Land(EndMenu, C, new Vector2(290, -200), new Vector2(440, 110));
         }
 
+        // ---------- HESAP: Apple / Google / e-posta ile giriş, bulut kaydı, hesap silme ----------
+        void BuildAccount(RectTransform root)
+        {
+            AccountScr = Rect("Account", root); Stretch(AccountScr);
+            var bg = Img("bg", AccountScr, new Color(0.03f, 0.04f, 0.07f, 0.97f)); Stretch(bg.rectTransform); bg.raycastTarget = true;
+            var C = new Vector2(0.5f, 0.5f);
+            var pan = Img("Panel", AccountScr, Color.clear); Skin.Set(pan, "panel");
+            Place(pan.rectTransform, C, new Vector2(0, 90), new Vector2(900, 760));
+            var t = Txt("T", AccountScr, "HESAP", 70, Color.white); Place(t.rectTransform, C, new Vector2(0, 560), new Vector2(900, 100));
+            var ic = Img("Icon", AccountScr, Color.white, Skin.Get("ic_singleplayer")); ic.preserveAspect = true; Place(ic.rectTransform, C, new Vector2(0, 380), new Vector2(130, 130));
+            if (ic.sprite == null) ic.color = Color.clear;
+            AccStatus = Txt("Status", AccountScr, "", 36, Accent); Place(AccStatus.rectTransform, C, new Vector2(0, 260), new Vector2(820, 90));
+            var info = Txt("Info", AccountScr, "Giriş yapınca altının, silahların ve kaplamaların hesabına kaydedilir. Telefon değişse ya da oyunu silip yeniden kursan da kaybolmaz.\n\nApple, Google ya da e-posta ile giriş yapabilirsin.", 28, new Color(1, 1, 1, 0.85f), TextAnchor.MiddleCenter, FontStyle.Normal);
+            Place(info.rectTransform, C, new Vector2(0, 110), new Vector2(800, 220));
+            AccSignIn = Btn("GİRİŞ YAP", AccountScr, C, new Vector2(0, -90), new Vector2(720, 130), true, 40);
+            AccPortal = Btn("HESAP AYARLARI", AccountScr, C, new Vector2(-185, -240), new Vector2(350, 95), false, 26);
+            AccDelete = Btn("HESABI SİL", AccountScr, C, new Vector2(185, -240), new Vector2(350, 95), false, 26);
+            if (Skin.Get("btn_red") != null) Skin.Set(AccDelete, "btn_red", Color.white);
+            AccMsg = Txt("Msg", AccountScr, "", 28, Accent); Place(AccMsg.rectTransform, C, new Vector2(0, -370), new Vector2(860, 80));
+            AccBack = Btn("GERİ", AccountScr, C, new Vector2(0, -520), new Vector2(500, 120), false);
+
+            Land(pan, C, new Vector2(0, 30), new Vector2(1500, 720));
+            Land(t, C, new Vector2(0, 450));
+            Land(ic, C, new Vector2(-520, 200), new Vector2(150, 150));
+            Land(AccStatus, C, new Vector2(-520, 60), new Vector2(560, 90));
+            Land(info, C, new Vector2(-520, -110), new Vector2(560, 260));
+            Land(AccSignIn, C, new Vector2(330, 200), new Vector2(720, 130));
+            Land(AccPortal, C, new Vector2(145, 50), new Vector2(350, 95));
+            Land(AccDelete, C, new Vector2(515, 50), new Vector2(350, 95));
+            Land(AccMsg, C, new Vector2(330, -70), new Vector2(760, 80));
+            Land(AccBack, C, new Vector2(330, -220), new Vector2(460, 115));
+        }
+
         void BuildSettings(RectTransform root)
         {
             Settings = Rect("Settings", root); Stretch(Settings);
@@ -564,7 +604,7 @@ namespace Duello
 
         public void ShowOnly(RectTransform s)
         {
-            foreach (var x in new[] { Menu, Lobby, Pause, End, Settings, Shop, Store }) x.gameObject.SetActive(x == s);
+            foreach (var x in new[] { Menu, Lobby, Pause, End, Settings, Shop, Store, AccountScr }) x.gameObject.SetActive(x == s);
         }
     }
 

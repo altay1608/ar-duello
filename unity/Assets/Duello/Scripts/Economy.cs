@@ -15,6 +15,7 @@ namespace Duello
     public static class Economy
     {
         public static event Action Changed;
+        public static void NotifyChanged() => Changed?.Invoke();
 
         public static readonly (string key, string name)[] Guns = { ("pistol", "FN 502"), ("ak", "AK-74M"), ("shotgun", "POMPALI"), ("sniper", "AWP") };
         /// <summary>Silah fiyatı (altın) ve sınıfı. Tabanca bedava, diğerleri kilitli başlar.</summary>
