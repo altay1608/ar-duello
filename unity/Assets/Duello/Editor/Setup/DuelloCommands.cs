@@ -49,6 +49,7 @@ namespace Duello.EditorTools
                     case "refresh": AssetDatabase.Refresh(); break;
                     case "reimport": DuelloSetup.ReimportModels(); break;
                     case "retex": AssetDatabase.ImportAsset("Assets/Resources/Models3D", ImportAssetOptions.ImportRecursive | ImportAssetOptions.ForceUpdate); break;
+                    case "reui": AssetDatabase.ImportAsset("Assets/Resources/UI", ImportAssetOptions.ImportRecursive | ImportAssetOptions.ForceUpdate); break;
                     case "portrait": DuelloGameView.Portrait(); break;
                     case "landscape": DuelloGameView.Landscape(); break;
                     case "scene": UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/Duello/Main.unity"); break;
