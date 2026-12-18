@@ -209,7 +209,7 @@ namespace Duello
             Place(credit.rectTransform, new Vector2(0.5f, 0), new Vector2(0, 40), new Vector2(900, 40)); credit.alignment = TextAnchor.MiddleCenter;
             // dikey: üstte sahne görünsün diye menü aşağı kayar
             // uzun telefonlarda boşluk üstte kalsın: menü bloğu alt kenara yaslı
-            foreach (Transform ch in Menu) if (ch.TryGetComponent<Dual>(out var d) && ch != MenuGun.transform && ch != credit.transform && d.PA == C) { d.PPos.y += 960 - 320; d.PA = new Vector2(0.5f, 0); }
+            foreach (Transform ch in Menu) if (ch.TryGetComponent<Dual>(out var d) && ch != MenuGun.transform && ch != credit.transform && d.PA == C) { d.PPos.y += 960 - 220; d.PA = new Vector2(0.5f, 0); }
 
             // yatay: solda 3B sahne, sağda başlık ve tuşlar
             const float RX = 450;
