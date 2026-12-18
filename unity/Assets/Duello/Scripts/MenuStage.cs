@@ -207,7 +207,7 @@ namespace Duello
             }
             // kamera: kaidenin etrafında yavaş yay, hafif el titremesi; yatayda silah solda, dikeyde üstte
             bool land = Screen.width >= Screen.height;
-            float ang = -0.3f + Mathf.Sin(m_T * 0.08f) * 0.4f, R = land ? 2.6f : 3.3f;
+            float ang = -0.3f + Mathf.Sin(m_T * 0.08f) * 0.4f, R = land ? 2.6f : 2.9f;
             var ct = m_Cam.transform;
             ct.localPosition = new Vector3(Mathf.Sin(ang) * R, 1.85f + Mathf.Sin(m_T * 0.21f) * 0.07f, Mathf.Cos(ang) * R);
             ct.LookAt(m_Root.TransformPoint(new Vector3(0, 1.08f, 0)));
@@ -215,7 +215,7 @@ namespace Duello
             // dikeyde uzun telefonlarda menü alta yaslanır, sahne üstte kalsın diye daha çok yukarı kaydır
             // fiziksel kamera genişliğe oturur: dikeyde görünen yükseklik = sensör genişliği x en-boy; kaydırma sensör yüksekliği cinsinden
             float asp = Screen.height / (float)Mathf.Max(1, Screen.width);
-            float up = Mathf.Lerp(0.097f, 0.215f, Mathf.InverseLerp(16f / 9f, 2.17f, asp)); // karenin ne kadarı yukarı
+            float up = Mathf.Lerp(0.097f, 0.25f, Mathf.InverseLerp(16f / 9f, 2.17f, asp)); // karenin ne kadarı yukarı
             float k = m_Cam.sensorSize.x / Mathf.Max(0.01f, m_Cam.sensorSize.y);
             m_Cam.lensShift = land ? new Vector2(0.15f, 0) : new Vector2(0, -up * k * asp);
             m_Cam.fieldOfView = 38f;
