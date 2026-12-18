@@ -100,10 +100,55 @@ namespace Duello
             fl.GetComponent<MeshRenderer>().sharedMaterial = m_FlashMat;
             fl.SetActive(false);
             r.Flash = fl.transform;
+            HandsOnly(r.Root);
             SetLayer(r.Root);
             r.Root.SetActive(false);
             m_Rigs[w.Key] = r;
             Economy.Apply(r.Root, w.Key);
+        }
+
+        /// <summary>Kolları gizler, sadece eldivenli eller kalır: ağırlığı üst kol / ön kol kemiklerinde olan üçgenler çıkarılır.
+        /// Bilek (el ile ön kolun karıştığı yer) kalır, böylece eldiven bilekte biter.</summary>
+        static void HandsOnly(GameObject root)
+        {
+            foreach (var smr in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                var src = smr.sharedMesh; var bones = smr.bones;
+                if (src == null || bones == null || bones.Length == 0 || !src.isReadable) continue;
+                var arm = new bool[bones.Length]; bool anyArm = false;
+                for (int b = 0; b < bones.Length; b++)
+                {
+                    var n = bones[b] ? bones[b].name.ToLowerInvariant() : "";
+                    arm[b] = !n.Contains("hand") && (n.Contains("uparm") || n.Contains("forearm") || n.StartsWith("arm_") || n.Contains("shoulder") || n.Contains("clavicle"));
+                    anyArm |= arm[b];
+                }
+                if (!anyArm) continue;
+                var bw = src.boneWeights; if (bw == null || bw.Length != src.vertexCount) continue;
+                var armW = new float[bw.Length];
+                for (int v = 0; v < bw.Length; v++)
+                {
+                    var x = bw[v]; float a = 0;
+                    if (x.boneIndex0 < arm.Length && arm[x.boneIndex0]) a += x.weight0;
+                    if (x.boneIndex1 < arm.Length && arm[x.boneIndex1]) a += x.weight1;
+                    if (x.boneIndex2 < arm.Length && arm[x.boneIndex2]) a += x.weight2;
+                    if (x.boneIndex3 < arm.Length && arm[x.boneIndex3]) a += x.weight3;
+                    armW[v] = a;
+                }
+                var m = Instantiate(src); m.name = src.name + " (eller)"; int removed = 0;
+                for (int sm = 0; sm < m.subMeshCount; sm++)
+                {
+                    var tri = m.GetTriangles(sm); var keep = new List<int>(tri.Length);
+                    for (int t = 0; t < tri.Length; t += 3)
+                    {
+                        if (armW[tri[t]] > 0.6f && armW[tri[t + 1]] > 0.6f && armW[tri[t + 2]] > 0.6f) { removed++; continue; }
+                        keep.Add(tri[t]); keep.Add(tri[t + 1]); keep.Add(tri[t + 2]);
+                    }
+                    m.SetTriangles(keep, sm, false);
+                }
+                if (removed == 0) { Destroy(m); continue; }
+                smr.sharedMesh = m;
+                Debug.Log($"[Duello] {root.name}: kol gizlendi ({removed} üçgen)");
+            }
         }
 
         static AnimationClip Find(AnimationClip[] clips, string n)

@@ -69,7 +69,7 @@ namespace Duello
             QualitySettings.pixelLightCount = Mathf.Max(QualitySettings.pixelLightCount, 6);
             m_Ar.Cam.cullingMask &= ~(1 << MenuStage.MenuLayer);
             m_Stage = gameObject.AddComponent<MenuStage>(); try { m_Stage.Init(); } catch (System.Exception e) { Debug.LogException(e); }
-            m_Stage.Visible = () => !m_Running && !m_Ui.Hud.gameObject.activeSelf && (m_Ui.Menu.gameObject.activeSelf || m_Ui.Shop.gameObject.activeSelf);
+            m_Stage.Visible = () => !m_Running && !m_Ui.Hud.gameObject.activeSelf && (m_Ui.Menu.gameObject.activeSelf || m_Ui.Shop.gameObject.activeSelf || m_Ui.Bundle.gameObject.activeSelf);
             m_Stage.OnWeapon = n => m_Ui.MenuGun.text = "<size=22><color=#ff4a3d>S İ L A H</color></size>\n" + n;
         }
 
@@ -138,11 +138,14 @@ namespace Duello
             u.StoreBtn.onClick.AddListener(() => OpenStore(false));
             u.BuyGoldBtn.onClick.AddListener(() => OpenStore(true));
             u.StoreBack.onClick.AddListener(CloseStore);
-            u.KitBtns[0].onClick.AddListener(() => Iap.Buy(Iap.Founder));
-            u.KitBtns[1].onClick.AddListener(() => Iap.Buy(Iap.Deluxe));
+            u.KitBtns[0].onClick.AddListener(() => OpenBundle(0));
+            u.KitBtns[1].onClick.AddListener(() => OpenBundle(1));
+            u.BundleClose.onClick.AddListener(CloseBundle);
+            u.BundleBuy.onClick.AddListener(() => Iap.Buy(m_Bundle == 1 ? Iap.Deluxe : Iap.Founder));
+            for (int i = 0; i < u.BundleTiles.Length; i++) { int k = i; u.BundleTiles[i].onClick.AddListener(() => { m_BundleSel = k; Sfx.Play("ui_select", 0.5f); RenderBundle(); }); }
             for (int i = 0; i < u.PackBtns.Length; i++) { var k = i; u.PackBtns[i].onClick.AddListener(() => Iap.Buy(Iap.Packs[k].id)); }
             u.RestoreBtn.onClick.AddListener(Iap.Restore);
-            Iap.Changed += () => { if (u.Store.gameObject.activeInHierarchy) RenderStore(); if (u.Shop.gameObject.activeInHierarchy) RenderShop(); };
+            Iap.Changed += () => { if (u.Bundle.gameObject.activeInHierarchy) RenderBundle(); if (u.Store.gameObject.activeInHierarchy) RenderStore(); if (u.Shop.gameObject.activeInHierarchy) RenderShop(); };
             Iap.Init();
             // hesap
             u.AccBtn.onClick.AddListener(() => { m_AccFrom = u.Settings.gameObject.activeSelf ? u.Settings : u.Menu; m_DelArm = -10; u.ShowOnly(u.AccountScr); RenderAccount(); });
@@ -262,6 +265,47 @@ namespace Duello
         }
 
         // ---------- mağaza ----------
+        // ---------- paket penceresi ----------
+        static readonly string[][] BundleGuns = { new[] { "ak", "shotgun" }, new[] { "ak", "shotgun", "sniper" } };
+        int m_Bundle, m_BundleSel;
+        void OpenBundle(int k)
+        {
+            m_Bundle = k; m_BundleSel = 0; Iap.Refresh(); Sfx.Play("ui_open", 0.5f);
+            m_Ui.BundleMsg.text = ""; m_Stage.Showcase = true; m_Ui.ShowOnly(m_Ui.Bundle); RenderBundle();
+        }
+        void CloseBundle() { m_Stage.Showcase = false; m_Stage.Force(null, null); m_Ui.ShowOnly(m_Ui.Store); RenderStore(); }
+        static void SetPos(Component c, Vector2 p)
+        {
+            var r = (RectTransform)c.transform; r.anchoredPosition = p;
+            var d = r.GetComponent<Dual>(); if (d) { d.PPos = p; d.LPos = p; }
+        }
+        void RenderBundle()
+        {
+            var u = m_Ui; bool dl = m_Bundle == 1; var id = dl ? Iap.Deluxe : Iap.Founder; var skin = dl ? "gold" : "std";
+            var guns = BundleGuns[m_Bundle]; int n = guns.Length + (dl ? 1 : 0);
+            u.BundleTitle.text = dl ? "DELUXE PAKET" : "KURUCU PAKETİ";
+            u.BundleSub.text = dl ? "AK-74M  ·  POMPALI  ·  AWP  ·  ALTIN KAPLAMA  ·  300 ALTIN" : "AK-74M  ·  POMPALI  ·  100 ALTIN";
+            u.BundleCoin.text = dl ? "+300" : "+100";
+            const float W = 270f; float total = n * W + 260f, x0 = -total / 2 + W / 2;
+            for (int i = 0; i < u.BundleTiles.Length; i++)
+            {
+                bool on = i < n; u.BundleTiles[i].gameObject.SetActive(on); if (!on) continue;
+                SetPos(u.BundleTiles[i], new Vector2(x0 + i * W, -252));
+                bool gun = i < guns.Length;
+                u.BundleIcons[i].gameObject.SetActive(gun); u.BundleSwatch[i].gameObject.SetActive(!gun);
+                if (gun) { var tex = m_Stage.Icon(guns[i], skin); u.BundleIcons[i].texture = tex; u.BundleIcons[i].color = tex ? Color.white : new Color(1, 1, 1, 0); }
+                u.BundleTileTxt[i].text = gun ? Weapons.Get(guns[i]).Name : "ALTIN KAPLAMA";
+                u.BundleSel[i].gameObject.SetActive(i == m_BundleSel);
+            }
+            SetPos(u.BundleCoin, new Vector2(x0 + n * W + 60, -252));
+            m_Stage.Force(guns[Mathf.Min(m_BundleSel, guns.Length - 1)], skin);
+            bool owned = Economy.HasKit(id) || (!dl && Economy.HasKit(Iap.Deluxe));
+            var price = Iap.Price(id);
+            u.BundleBuy.GetComponentInChildren<Text>().text = owned ? "SAHİPSİN" : price != null ? $"SATIN AL   ·   {price}" : "FİYAT YÜKLENİYOR…";
+            u.BundleBuy.interactable = !owned && price != null;
+            u.BundleMsg.text = Iap.Message.Length > 0 ? Iap.Message : (!Iap.Ready ? "Mağazaya bağlanılıyor…" : "");
+        }
+
         void OpenStore(bool fromShop) { m_StoreFromShop = fromShop; Iap.Refresh(); Sfx.Play("ui_open", 0.5f); m_Ui.ShowOnly(m_Ui.Store); RenderStore(); }
         void CloseStore() { m_Ui.ShopMsg.text = ""; if (m_StoreFromShop) { m_Ui.ShowOnly(m_Ui.Shop); RenderShop(); } else { m_Ui.ShowOnly(m_Ui.Menu); RenderGold(); } }
         void RenderStore()
@@ -269,12 +313,20 @@ namespace Duello
             var u = m_Ui;
             string P(string id) => Iap.Price(id) ?? "…";
             bool f = Economy.HasKit(Iap.Founder), d = Economy.HasKit(Iap.Deluxe);
-            u.KitBtns[0].GetComponentInChildren<Text>().text = f || d ? "<b>KURUCU PAKETİ</b>   <color=#7dff8a>ALINDI</color>"
-                : $"<b>KURUCU PAKETİ</b>   <color=#ffd440>{P(Iap.Founder)}</color>\n<size=22>AK-74M + POMPALI + 100 ALTIN</size>";
-            u.KitBtns[0].interactable = !f && !d && Iap.Price(Iap.Founder) != null;
-            u.KitBtns[1].GetComponentInChildren<Text>().text = d ? "<b>DELUXE</b>   ALINDI"
-                : $"<b>DELUXE</b>   {P(Iap.Deluxe)}\n<size=22>TÜM SİLAHLAR + ALTIN KAPLAMA + 300 ALTIN</size>";
-            u.KitBtns[1].interactable = !d && Iap.Price(Iap.Deluxe) != null;
+            u.KitBtns[0].GetComponentInChildren<Text>().text = f || d
+                ? "<size=36><b>KURUCU PAKETİ</b></size>\n<color=#7dff8a>ALINDI</color>"
+                : $"<size=36><b>KURUCU PAKETİ</b></size>\n<size=34><color=#ffd440>{P(Iap.Founder)}</color></size>\n<size=20>AK-74M + POMPALI + 100 ALTIN</size>";
+            u.KitBtns[0].interactable = true;
+            u.KitBtns[1].GetComponentInChildren<Text>().text = d
+                ? "<size=36><b>DELUXE PAKET</b></size>\nALINDI"
+                : $"<size=36><b>DELUXE PAKET</b></size>\n<size=34>{P(Iap.Deluxe)}</size>\n<size=20>3 SİLAH + ALTIN KAPLAMA + 300 ALTIN</size>";
+            u.KitBtns[1].interactable = true;
+            for (int k = 0; k < 2; k++)
+                for (int j = 0; j < u.KitIcons[k].Length; j++)
+                {
+                    var tex = m_Stage.Icon(BundleGuns[k][j], k == 1 ? "gold" : "std");
+                    u.KitIcons[k][j].texture = tex; u.KitIcons[k][j].color = tex ? Color.white : new Color(1, 1, 1, 0);
+                }
             for (int i = 0; i < u.PackBtns.Length; i++)
             {
                 var p = Iap.Packs[i];
@@ -392,7 +444,7 @@ namespace Duello
         void ToMenu()
         {
             if (m_HasRoom || m_Mode == Mode.Net) m_Net.Send("leave");
-            m_HasRoom = false; m_Mode = Mode.None; m_Running = false; m_Dead = false;
+            m_HasRoom = false; m_Mode = Mode.None; m_Running = false; m_Dead = false; Fx.ClearHoles();
             m_Drones.Clear(); RemoveCrate();
             m_Ui.Hud.gameObject.SetActive(false); m_Ui.ShowOnly(m_Ui.Menu); m_Ui.MenuMsg.text = "";
             m_Pose.Running = false; Time.timeScale = 1;
@@ -450,10 +502,12 @@ namespace Duello
                 {
                     var d = m_Drones.Raycast(ray, out var hp);
                     if (d != null) { m_Drones.Damage(d, w.Torso, hp); m_Hits++; HitMarker(false, false); }
+                    else BulletHole(pt, w);
                     continue;
                 }
                 var z = canHitPerson ? m_Body.Test(pt) : Zone.None;
                 if (z != Zone.None) hits.Add(z == Zone.Head ? "head" : z == Zone.Torso ? "torso" : "limb");
+                else BulletHole(pt, w);
             }
             m_Bloom = Mathf.Min(0.035f, m_Bloom + 0.006f * w.Kick);
             Sfx.Shot(w); m_Gun.Fire(); Sfx.Vibrate(w.Kick > 2f);
@@ -471,6 +525,12 @@ namespace Duello
             if (m_Mode == Mode.Net) m_Net.Send(new Dictionary<string, object> { ["t"] = "shot", ["w"] = m_W, ["hits"] = hits });
             if (crateHit) CollectCrate();
             var after = m_Inv[m_W]; if (after.ammo == 0 && after.mags > 0) Invoke(nameof(Reload), 0.26f);
+        }
+
+        /// <summary>Iska giden mermi gerçek duvara/zemine iz bırakır (saçma tanesi daha küçük).</summary>
+        void BulletHole(Vector2 pt, WeaponDef w)
+        {
+            if (m_Ar.SurfaceHit(pt, out var p, out var n)) Fx.BulletHole(p, n, w.Pellets > 1 ? 0.04f : w.Key == "sniper" ? 0.085f : 0.07f);
         }
 
         void Reload()

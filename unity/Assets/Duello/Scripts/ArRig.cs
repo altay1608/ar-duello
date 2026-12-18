@@ -173,6 +173,37 @@ namespace Duello
             return false;
         }
 
+        /// <summary>Ekrandaki noktanın vurduğu gerçek yüzey (duvar, zemin, eşya): nokta ve kameraya bakan normal.</summary>
+        public bool SurfaceHit(Vector2 screen, out Vector3 point, out Vector3 normal, float maxDist = 15f)
+        {
+            var ray = Cam.ScreenPointToRay(screen);
+            point = default; normal = -ray.direction;
+            const TrackableType types = TrackableType.PlaneWithinPolygon | TrackableType.PlaneWithinBounds | TrackableType.PlaneEstimated | TrackableType.FeaturePoint | TrackableType.Depth;
+            try
+            {
+                if (Raycasts && Raycasts.Raycast(screen, s_Hits, types))
+                {
+                    foreach (var h in s_Hits)
+                    {
+                        if (h.distance < 0.15f || h.distance > maxDist) continue;
+                        point = h.pose.position;
+                        if ((h.hitType & (TrackableType.Planes | TrackableType.PlaneEstimated)) != 0)
+                        {
+                            normal = h.pose.up;
+                            if (Vector3.Dot(normal, ray.direction) > 0) normal = -normal;   // kameraya baksın
+                        }
+                        else normal = -ray.direction;   // nokta bulutu / derinlik: yön bilinmez, kameraya çevir
+                        return true;
+                    }
+                }
+            }
+            catch (System.Exception) { }
+            // düzlem bulunmadıysa tahmini zemin
+            var floor = new Plane(Vector3.up, new Vector3(0, FloorY, 0));
+            if (floor.Raycast(ray, out var d) && d < 6f) { point = ray.GetPoint(d); normal = Vector3.up; return true; }
+            return false;
+        }
+
         /// <summary>Oyuncunun baktığı yönde, yere paralel ileri vektör.</summary>
         public Vector3 Flat(Vector3 v) { v.y = 0; return v.sqrMagnitude < 1e-4f ? Vector3.forward : v.normalized; }
     }

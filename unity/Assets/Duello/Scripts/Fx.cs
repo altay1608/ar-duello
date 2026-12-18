@@ -8,6 +8,9 @@ namespace Duello
         public static Fx I;
         ParticleSystem m_Fire, m_Smoke, m_Flare, m_Sparks;
         LineRenderer[] m_Tracers; float[] m_TracerT; int m_TracerI;
+        // mermi izleri: yüzeye yapışık küçük dörtgenler (havuz)
+        const int MaxHoles = 48; const float HoleLife = 40f;
+        MeshRenderer[] m_Holes; float[] m_HoleT; int m_HoleI; Mesh[] m_HoleMesh; MaterialPropertyBlock m_Mpb;
         Material m_Add, m_Alpha;
 
         void Awake()
@@ -30,6 +33,57 @@ namespace Duello
                 lr.startColor = new Color(1f, 0.88f, 0.6f, 0.9f); lr.endColor = new Color(1f, 0.88f, 0.6f, 0f);
                 lr.enabled = false; m_Tracers[i] = lr;
             }
+            var holeTex = Resources.Load<Texture2D>("Fx/fx_bullethole");
+            if (holeTex)
+            {
+                var holeMat = new Material(m_Alpha) { mainTexture = holeTex, name = "bullet hole" };
+                holeMat.SetColor("_TintColor", new Color(0.5f, 0.5f, 0.5f, 0.5f));
+                holeMat.renderQueue = 2990;   // parçacıklardan önce
+                m_HoleMesh = new Mesh[4];
+                for (int v = 0; v < 4; v++) m_HoleMesh[v] = Quad(v % 2 * 0.5f, v / 2 * 0.5f);
+                m_Holes = new MeshRenderer[MaxHoles]; m_HoleT = new float[MaxHoles]; m_Mpb = new MaterialPropertyBlock();
+                for (int i = 0; i < MaxHoles; i++)
+                {
+                    var go = new GameObject("bullet hole"); go.transform.SetParent(transform, false);
+                    go.AddComponent<MeshFilter>(); var mr = go.AddComponent<MeshRenderer>();
+                    mr.sharedMaterial = holeMat; mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; mr.receiveShadows = false;
+                    go.SetActive(false); m_Holes[i] = mr;
+                }
+            }
+        }
+
+        static Mesh Quad(float u0, float v0)
+        {
+            var m = new Mesh { name = "hole quad" };
+            m.vertices = new[] { new Vector3(-0.5f, -0.5f, 0), new Vector3(0.5f, -0.5f, 0), new Vector3(0.5f, 0.5f, 0), new Vector3(-0.5f, 0.5f, 0) };
+            m.uv = new[] { new Vector2(u0, v0), new Vector2(u0 + 0.5f, v0), new Vector2(u0 + 0.5f, v0 + 0.5f), new Vector2(u0, v0 + 0.5f) };
+            m.colors = new[] { Color.white, Color.white, Color.white, Color.white };
+            m.triangles = new[] { 0, 2, 1, 0, 3, 2 };   // ön yüz -z'ye bakar (yüzeyden dışarı)
+            m.RecalculateBounds(); return m;
+        }
+
+        /// <summary>Gerçek yüzeyde mermi deliği: p noktası, n yüzey normali (kameraya doğru). Kıvılcım ve sıva tozu da çıkar.</summary>
+        public static void BulletHole(Vector3 p, Vector3 n, float size = 0.07f)
+        {
+            if (I == null) return;
+            n = n.sqrMagnitude < 1e-4f ? Vector3.up : n.normalized;
+            Emit(I.m_Sparks, p + n * 0.01f, 5, 1.6f, 0.025f, 0.2f, 0.4f, 0.25f);
+            Emit(I.m_Smoke, p + n * 0.03f, 3, 0.25f, 0.09f, 0.3f, 0.05f, 0.9f);
+            if (I.m_Holes == null) return;
+            int i = I.m_HoleI++ % MaxHoles; var mr = I.m_Holes[i]; var t = mr.transform;
+            mr.GetComponent<MeshFilter>().sharedMesh = I.m_HoleMesh[Random.Range(0, 4)];
+            t.position = p + n * (0.002f + (i % 8) * 0.0004f);           // üst üste binen izler titreşmesin
+            t.rotation = Quaternion.LookRotation(-n) * Quaternion.Euler(0, 0, Random.Range(0f, 360f));
+            t.localScale = Vector3.one * size * Random.Range(0.85f, 1.15f);
+            I.m_HoleT[i] = HoleLife; mr.gameObject.SetActive(true);
+            mr.SetPropertyBlock(null);
+        }
+
+        /// <summary>Maç bitince/menüye dönünce izleri temizle.</summary>
+        public static void ClearHoles()
+        {
+            if (I == null || I.m_Holes == null) return;
+            for (int i = 0; i < MaxHoles; i++) { I.m_Holes[i].gameObject.SetActive(false); I.m_HoleT[i] = 0; }
         }
 
         ParticleSystem Make(string n, Texture2D tex, Material baseMat, float life, Color col)
@@ -89,6 +143,18 @@ namespace Duello
 
         void Update()
         {
+            if (m_Holes != null)
+                for (int i = 0; i < MaxHoles; i++)
+                {
+                    if (m_HoleT[i] <= 0) continue;
+                    m_HoleT[i] -= Time.deltaTime;
+                    if (m_HoleT[i] <= 0) { m_Holes[i].gameObject.SetActive(false); continue; }
+                    if (m_HoleT[i] < 3f)   // son 3 saniyede sön
+                    {
+                        m_Mpb.SetColor("_TintColor", new Color(0.5f, 0.5f, 0.5f, 0.5f * m_HoleT[i] / 3f));
+                        m_Holes[i].SetPropertyBlock(m_Mpb);
+                    }
+                }
             for (int i = 0; i < m_Tracers.Length; i++)
             {
                 if (m_TracerT[i] <= 0) continue;

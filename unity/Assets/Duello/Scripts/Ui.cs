@@ -21,7 +21,10 @@ namespace Duello
         public static readonly Color DarkInk = new Color(0.16f, 0.09f, 0.0f);
         public static readonly Color Accent = new(1f, 0.83f, 0.25f), Red = new(1f, 0.25f, 0.2f), Dim = new(1, 1, 1, 0.55f), Panel = new(0, 0, 0, 0.55f);
 
-        public RectTransform Root, Menu, Lobby, Hud, Pause, End, Settings, Shop, Store, AccountScr;
+        public RectTransform Root, Menu, Lobby, Hud, Pause, End, Settings, Shop, Store, AccountScr, Bundle;
+        public Text BundleTitle, BundleSub, BundleCoin, BundleMsg; public Button BundleClose, BundleBuy; public Button[] BundleTiles = new Button[5];
+        public RawImage[] BundleIcons = new RawImage[5]; public Image[] BundleSel = new Image[5], BundleSwatch = new Image[5]; public Text[] BundleTileTxt = new Text[5];
+        public RawImage[][] KitIcons = new RawImage[2][]; public Text[] KitTitle = new Text[2];
         public Text AccStatus, AccMsg, AccBtnLabel; public Button AccBtn, AccSignIn, AccOther, AccDelete, AccBack, AccPortal;
         // mağaza
         public Text GoldTxt, ShopGold, ShopName, ShopMsg, SkinTitle, StoreGold, StoreMsg; public Button ShopBtn, StoreBtn, ShopAction, ShopBack, BuyGoldBtn, StoreBack, RestoreBtn; public Button[] KitBtns, PackBtns; public Image[] StatBars; public Image[] ShopLocks = new Image[4]; public Text[] StatVals; public Button[] ShopGuns = new Button[4], ShopSkins; public Image[] ShopSwatch;
@@ -52,7 +55,7 @@ namespace Duello
             u.Root = cgo.GetComponent<RectTransform>();
             var safe = Rect("Safe", u.Root); Stretch(safe); safe.gameObject.AddComponent<SafeArea>();
 
-            u.BuildHud(safe); u.BuildMenu(safe); u.BuildLobby(safe); u.BuildPause(safe); u.BuildEnd(safe); u.BuildSettings(safe); u.BuildShop(safe); u.BuildStore(safe); u.BuildAccount(safe);
+            u.BuildHud(safe); u.BuildMenu(safe); u.BuildLobby(safe); u.BuildPause(safe); u.BuildEnd(safe); u.BuildSettings(safe); u.BuildShop(safe); u.BuildStore(safe); u.BuildBundle(safe); u.BuildAccount(safe);
             // hasar kırmızısı ve flaş beyazı güvenli alana değil tüm ekrana yayılır (çentik kenarları dahil)
             var fx = Rect("ScreenFx", u.Root); Stretch(fx); fx.SetSiblingIndex(0);
             u.Hurt.transform.SetParent(fx, false); u.White.transform.SetParent(fx, false);
@@ -358,14 +361,21 @@ namespace Duello
             for (int i = 0; i < 2; i++)
             {
                 var b = Btn("", Store, C, new Vector2(0, 545 - i * 215), new Vector2(860, 195), i == 1, 30); KitBtns[i] = b;
-                var lab = b.GetComponentInChildren<Text>(); lab.supportRichText = true; lab.lineSpacing = 0.95f;
-                if (Skin.Get("btn_blue") != null)
-                {
-                    Skin.Set(b, i == 1 ? "btn_gold" : "btn_blue", i == 1 ? DarkInk : Color.white);
-                    Skin.Icon((RectTransform)b.transform, i == 1 ? "ic_trophy" : "ic_star", 96, 34, true, i == 1 ? DarkInk : Color.white);
-                }
+                var lab = b.GetComponentInChildren<Text>(); lab.supportRichText = true; lab.lineSpacing = 0.95f; lab.alignment = TextAnchor.MiddleLeft;
+                var lr = (RectTransform)lab.transform; lr.offsetMin = new Vector2(34, 0); lr.offsetMax = new Vector2(-470, 0);
+                if (Skin.Get("btn_blue") != null) Skin.Set(b, i == 1 ? "btn_gold" : "btn_blue", i == 1 ? DarkInk : Color.white);
                 else if (i == 1) { b.GetComponent<Image>().color = new Color(1f, 0.78f, 0.25f); lab.color = Color.black; }
                 else b.GetComponent<Image>().color = new Color(0.16f, 0.3f, 0.6f, 0.95f);
+                // içerikteki silahların resimleri (sağda, üst üste binerek)
+                int n = i == 1 ? 3 : 2; KitIcons[i] = new RawImage[n];
+                for (int j = 0; j < n; j++)
+                {
+                    var ir = Rect("Gun" + j, b.transform); ir.anchorMin = ir.anchorMax = new Vector2(1, 0.5f); ir.pivot = new Vector2(1, 0.5f);
+                    ir.sizeDelta = new Vector2(230, 108); ir.anchoredPosition = new Vector2(-22 - (n - 1 - j) * 140, (j % 2 == 0 ? 14 : -18));
+                    var ri = ir.gameObject.AddComponent<RawImage>(); ri.raycastTarget = false; ri.color = new Color(1, 1, 1, 0); KitIcons[i][j] = ri;
+                }
+                var tag = Txt("Tag", b.transform, "İNCELE ›", 20, i == 1 ? DarkInk : new Color(1, 1, 1, 0.8f), TextAnchor.LowerRight);
+                var tr = tag.rectTransform; tr.anchorMin = tr.anchorMax = new Vector2(1, 0); tr.pivot = new Vector2(1, 0); tr.anchoredPosition = new Vector2(-24, 12); tr.sizeDelta = new Vector2(200, 30);
             }
             var pt = Txt("PT", Store, "ALTIN", 28, Dim, TextAnchor.MiddleLeft); Place(pt.rectTransform, C, new Vector2(-190, 210), new Vector2(460, 40));
             PackBtns = new Button[Iap.Packs.Length];
@@ -516,6 +526,40 @@ namespace Duello
         }
 
         // ---------- HESAP: Apple / Google / e-posta ile giriş, bulut kaydı, hesap silme ----------
+        // ---------- PAKET PENCERESİ (Light Wars tarzı): büyük 3B silah, içerik kutucukları, satın al ----------
+        void BuildBundle(RectTransform root)
+        {
+            Bundle = Rect("Bundle", root); Stretch(Bundle);
+            var C = new Vector2(0.5f, 0.5f);
+            var block = Img("block", Bundle, new Color(0, 0, 0, 0)); Stretch(block.rectTransform); block.raycastTarget = true;   // arkaya dokunmayı engelle
+            // üst ve alt koyu şeritler (orta boş: 3B silah görünür)
+            var top = Img("top", Bundle, new Color(0.03f, 0.06f, 0.12f, 0.0f)); Place(top.rectTransform, C, new Vector2(0, 470), new Vector2(3200, 160));
+            var line = Img("line", Bundle, new Color(0.35f, 0.75f, 1f, 0.9f)); Place(line.rectTransform, C, new Vector2(0, 372), new Vector2(1720, 4));
+            var bot = Img("bot", Bundle, new Color(0.035f, 0.06f, 0.12f, 0.96f)); Place(bot.rectTransform, C, new Vector2(0, -360), new Vector2(3200, 400));
+            var bline = Img("bline", Bundle, new Color(1f, 0.83f, 0.25f, 0.55f)); Place(bline.rectTransform, C, new Vector2(0, -160), new Vector2(3200, 3));
+            BundleTitle = Txt("T", Bundle, "DELUXE PAKET", 68, Accent, TextAnchor.MiddleLeft, FontStyle.BoldAndItalic); Place(BundleTitle.rectTransform, C, new Vector2(-300, 448), new Vector2(1200, 96));
+            BundleSub = Txt("S", Bundle, "", 26, Dim, TextAnchor.MiddleLeft, FontStyle.Bold); Place(BundleSub.rectTransform, C, new Vector2(-300, 395), new Vector2(1200, 40));
+            BundleMsg = Txt("M", Bundle, "", 26, Accent, TextAnchor.MiddleRight); Place(BundleMsg.rectTransform, C, new Vector2(560, 395), new Vector2(560, 40));
+            BundleClose = Btn("X", Bundle, C, new Vector2(800, 448), new Vector2(110, 100), false, 46);
+            for (int i = 0; i < 5; i++)
+            {
+                var b = Btn("", Bundle, C, new Vector2(-560 + i * 270, -252), new Vector2(255, 150), false, 20); BundleTiles[i] = b;
+                if (Skin.Get("card") != null) Skin.Set(b.GetComponent<Image>(), "card"); else b.GetComponent<Image>().color = new Color(0.1f, 0.16f, 0.3f, 1f);
+                var sw = Img("Swatch", b.transform, Color.white, Skin.Get("card_gold")); sw.type = Image.Type.Sliced; Stretch(sw.rectTransform, 40, 22, 40, 22); BundleSwatch[i] = sw;
+                var ir = Rect("Gun", b.transform); Stretch(ir, 6, 18, 6, 4);
+                var ri = ir.gameObject.AddComponent<RawImage>(); ri.raycastTarget = false; BundleIcons[i] = ri;
+                var lab = b.GetComponentInChildren<Text>(); lab.alignment = TextAnchor.LowerLeft; lab.color = new Color(1, 1, 1, 0.7f);
+                var lr2 = (RectTransform)lab.transform; lr2.offsetMin = new Vector2(14, 8); lr2.offsetMax = new Vector2(-10, 0); BundleTileTxt[i] = lab;
+                var sel = Img("Sel", b.transform, new Color(0.3f, 0.6f, 1f, 1f), Skin.Get("card_sel")); sel.type = Image.Type.Sliced; Stretch(sel.rectTransform, -4, -4, -4, -4); BundleSel[i] = sel;
+                if (sel.sprite == null) { sel.color = new Color(0.3f, 0.6f, 1f, 0.35f); }
+            }
+            BundleCoin = Txt("Coin", Bundle, "+300", 52, Color.white, TextAnchor.MiddleLeft, FontStyle.BoldAndItalic); CoinBadge(BundleCoin);
+            Place(BundleCoin.rectTransform, C, new Vector2(800, -252), new Vector2(260, 80));
+            BundleBuy = Btn("SATIN AL", Bundle, C, new Vector2(0, -420), new Vector2(1600, 118), true, 44);
+            if (Skin.Get("btn_blue") != null) Skin.Set(BundleBuy, "btn_blue", Color.white);
+            Bundle.gameObject.SetActive(false);
+        }
+
         void BuildAccount(RectTransform root)
         {
             AccountScr = Rect("Account", root); Stretch(AccountScr);
@@ -611,7 +655,7 @@ namespace Duello
 
         public void ShowOnly(RectTransform s)
         {
-            foreach (var x in new[] { Menu, Lobby, Pause, End, Settings, Shop, Store, AccountScr }) x.gameObject.SetActive(x == s);
+            foreach (var x in new[] { Menu, Lobby, Pause, End, Settings, Shop, Store, AccountScr, Bundle }) x.gameObject.SetActive(x == s);
         }
     }
 

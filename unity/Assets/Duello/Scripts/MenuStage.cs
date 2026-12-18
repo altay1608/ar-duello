@@ -9,7 +9,8 @@ namespace Duello
 {
     public class MenuStage : MonoBehaviour
     {
-        public const int MenuLayer = 29;
+        public const int MenuLayer = 29, IconLayer = 28;
+        static readonly Color ShowBg = new(0.07f, 0.12f, 0.21f);
         static readonly Vector3 Origin = new(0, -500, 0);
         static readonly (string key, string model, string name, float len, string[] body)[] Guns =
         {
@@ -20,6 +21,10 @@ namespace Duello
         };
 
         public Func<bool> Visible;
+        /// <summary>Paket penceresi: sadece silah, temiz lacivert zemin, yandan görünüm, hafif salınım.</summary>
+        public bool Showcase;
+        bool m_WasShow;
+        Camera m_IconCam; Transform m_IconPivot; readonly Dictionary<string, RenderTexture> m_Icons = new();
         string m_ForceGun, m_ForceSkin;
         public Action<string> OnWeapon;
 
@@ -172,7 +177,7 @@ namespace Duello
             if (gun == null) { foreach (var kv in m_Holders) Economy.Apply(kv.Value.GetChild(0).GetChild(0).gameObject, kv.Key); m_Next = m_T + 7f; return; }
             int i = Array.FindIndex(Guns, g => g.key == gun); var h = Holder(i); if (h == null) return;
             Economy.Apply(h.GetChild(0).GetChild(0).gameObject, gun, skin);
-            if (m_Cur != h) { if (m_Cur) m_Cur.gameObject.SetActive(false); m_Cur = h; m_Cur.gameObject.SetActive(true); m_Swap = 0; }
+            if (m_Cur != h) { if (m_Cur) { m_Cur.gameObject.SetActive(false); SetLayer(m_Cur, MenuLayer); } m_Cur = h; m_Cur.gameObject.SetActive(true); m_Swap = 0; }
             m_Idx = i + 1; OnWeapon?.Invoke(Guns[i].name);
         }
 
@@ -197,6 +202,24 @@ namespace Duello
             if (m_ForceGun == null && m_T >= m_Next) { ShowNext(); m_Next = m_T + 7f; }
             m_Swap = Mathf.Min(1, m_Swap + dt * 1.6f); float e = 1 - Mathf.Pow(1 - m_Swap, 3);
             if (m_Cur) { m_Cur.localScale = Vector3.one * (0.6f + 0.4f * e); m_Cur.localPosition = new Vector3(0, (1 - e) * -0.25f, 0); }
+            if (Showcase != m_WasShow)
+            {
+                m_WasShow = Showcase; IconRig();
+                m_Cam.cullingMask = Showcase ? 1 << IconLayer : 1 << MenuLayer;
+                m_Cam.backgroundColor = Showcase ? ShowBg : new Color(0.02f, 0.027f, 0.04f);
+                if (!Showcase && m_Cur) SetLayer(m_Cur, MenuLayer);
+            }
+            if (Showcase)
+            {
+                if (m_Cur && m_Cur.gameObject.layer != IconLayer) SetLayer(m_Cur, IconLayer);
+                m_Turn.localRotation = Quaternion.Euler(Mathf.Sin(m_T * 0.4f) * 4f, Mathf.Sin(m_T * 0.55f) * 24f, 0);
+                m_Turn.localPosition = new Vector3(0, 1.12f + Mathf.Sin(m_T * 1.3f) * 0.01f, 0);
+                int gi = Array.FindIndex(Guns, g => g.key == m_ForceGun); float len = gi >= 0 ? Guns[gi].len : 1.5f;
+                var sc = m_Cam.transform; float R = Mathf.Max(1.05f, len * 1.3f);
+                sc.localPosition = new Vector3(0, 1.14f, R); sc.LookAt(m_Root.TransformPoint(new Vector3(0, 1.12f, 0)));
+                m_Cam.lensShift = new Vector2(0, -0.13f); m_Cam.fieldOfView = 38f;
+                return;
+            }
             m_Turn.Rotate(0, dt * 26f, 0, Space.Self);
             m_Turn.localPosition = new Vector3(0, 1.12f + Mathf.Sin(m_T * 1.3f) * 0.015f, 0);
             if (m_Drone)
@@ -219,6 +242,47 @@ namespace Duello
             float k = m_Cam.sensorSize.x / Mathf.Max(0.01f, m_Cam.sensorSize.y);
             m_Cam.lensShift = land ? new Vector2(0.15f, 0) : new Vector2(0, -up * k * asp);
             m_Cam.fieldOfView = 38f;
+        }
+
+        // ---------- paket görselleri: gerçek modelden küçük resim ----------
+        void IconRig()
+        {
+            if (m_IconCam) return;
+            var rig = new GameObject("Icon Rig").transform; rig.SetParent(transform, false); rig.position = Origin + new Vector3(40, 0, 0);
+            m_IconPivot = new GameObject("Icon Pivot").transform; m_IconPivot.SetParent(rig, false);
+            var cg = new GameObject("Icon Camera"); cg.transform.SetParent(rig, false);
+            cg.transform.localPosition = new Vector3(0, 0, 5); cg.transform.localRotation = Quaternion.Euler(0, 180, 0);
+            m_IconCam = cg.AddComponent<Camera>(); m_IconCam.enabled = false; m_IconCam.orthographic = true;
+            m_IconCam.clearFlags = CameraClearFlags.SolidColor; m_IconCam.backgroundColor = new Color(0, 0, 0, 0);
+            m_IconCam.cullingMask = 1 << IconLayer; m_IconCam.nearClipPlane = 0.1f; m_IconCam.farClipPlane = 12f; m_IconCam.allowHDR = false;
+            // stüdyo ışığı: önden üstten anahtar, yandan dolgu, arkadan kenar (vitrin sahnesini de aydınlatır)
+            foreach (var (rot, c, i) in new[] { (new Vector3(38, 165, 0), new Color(1f, 0.96f, 0.9f), 1.25f), (new Vector3(8, 225, 0), new Color(0.6f, 0.72f, 1f), 0.55f), (new Vector3(25, 20, 0), new Color(1f, 0.85f, 0.6f), 0.9f) })
+            {
+                var l = new GameObject("Icon Light").AddComponent<Light>(); l.transform.SetParent(rig, false); l.transform.rotation = Quaternion.Euler(rot);
+                l.type = LightType.Directional; l.color = c; l.intensity = i; l.cullingMask = 1 << IconLayer; l.shadows = LightShadows.None;
+            }
+        }
+
+        /// <summary>Silahın kaplamalı küçük resmi (şeffaf zemin, yandan). Bir kez çizilir, saklanır.</summary>
+        public Texture Icon(string key, string skin, int w = 512, int h = 240)
+        {
+            var id = key + "_" + skin;
+            if (m_Icons.TryGetValue(id, out var rt) && rt && rt.IsCreated()) return rt;
+            int i = Array.FindIndex(Guns, g => g.key == key); if (i < 0) return null;
+            Transform hd; try { hd = Holder(i); } catch (Exception e) { Debug.LogException(e); return null; }
+            if (hd == null) return null;
+            IconRig();
+            if (!rt) { rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4, name = "icon " + id }; rt.Create(); m_Icons[id] = rt; }
+            var par = hd.parent; bool act = hd.gameObject.activeSelf; var lp = hd.localPosition; var lr = hd.localRotation; var ls = hd.localScale; int layer = hd.gameObject.layer;
+            hd.SetParent(m_IconPivot, false); hd.localPosition = Vector3.zero; hd.localRotation = Quaternion.identity; hd.localScale = Vector3.one; hd.gameObject.SetActive(true);
+            m_IconPivot.localRotation = Quaternion.Euler(6, -8, 0);
+            SetLayer(hd, IconLayer);
+            var model = hd.GetChild(0).GetChild(0).gameObject; Economy.Apply(model, key, skin);
+            m_IconCam.aspect = w / (float)h; m_IconCam.orthographicSize = Guns[i].len * 0.53f / m_IconCam.aspect;
+            m_IconCam.targetTexture = rt; m_IconCam.Render(); m_IconCam.targetTexture = null;
+            Economy.Apply(model, key, m_ForceGun == key ? m_ForceSkin : null);
+            SetLayer(hd, layer); hd.SetParent(par, false); hd.localPosition = lp; hd.localRotation = lr; hd.localScale = ls; hd.gameObject.SetActive(act);
+            return rt;
         }
 
         // ---------- yardımcılar ----------
