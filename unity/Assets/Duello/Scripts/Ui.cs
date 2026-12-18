@@ -22,7 +22,7 @@ namespace Duello
 
         public RectTransform Root, Menu, Lobby, Hud, Pause, End, Settings, Shop;
         // mağaza
-        public Text GoldTxt, ShopGold, ShopName, ShopMsg; public Button ShopBtn, ShopAction, ShopBack; public Button[] ShopGuns = new Button[4], ShopSkins; public Image[] ShopSwatch;
+        public Text GoldTxt, ShopGold, ShopName, ShopMsg, GoldMsg; public Button ShopBtn, ShopAction, ShopBack, BuyGoldBtn, GoldBack, RestoreBtn, AdGoldBtn; public RectTransform GoldPanel; public Button[] GoldPacks = new Button[4]; public Button[] ShopGuns = new Button[4], ShopSkins; public Image[] ShopSwatch;
         // menü
         public InputField Name, Code; public Text MenuGun, MenuMsg, Profile; public Button Solo, Range, Create, Join, SetBtn; public Button[] Modes = new Button[3];
         // lobi
@@ -268,6 +268,34 @@ namespace Duello
             Land(ShopAction, C, new Vector2(RX + 120, -250), new Vector2(520, 110));
             Land(ShopBack, C, new Vector2(RX - 290, -250), new Vector2(240, 110));
             Land(ShopMsg, new Vector2(0, 0), new Vector2(330, 75), new Vector2(600, 44));
+
+            // altın satın alma
+            BuyGoldBtn = Btn("+ ALTIN", Shop, C, new Vector2(330, 205), new Vector2(240, 70), false, 28);
+            BuyGoldBtn.GetComponent<Image>().color = new Color(1f, 0.83f, 0.25f, 0.9f); BuyGoldBtn.GetComponentInChildren<Text>().color = Color.black;
+            Land(BuyGoldBtn, C, new Vector2(RX + 210, 365), new Vector2(240, 66));
+
+            GoldPanel = Rect("GoldPanel", Shop); Stretch(GoldPanel);
+            var gbg = Img("bg", GoldPanel, new Color(0.02f, 0.025f, 0.035f, 0.96f)); Stretch(gbg.rectTransform); gbg.raycastTarget = true;
+            var gt = Txt("T", GoldPanel, "ALTIN AL", 64, Accent); Place(gt.rectTransform, C, new Vector2(0, 620), new Vector2(900, 90));
+            var gs = Txt("S", GoldPanel, "Altınla silah kaplamaları alınır. Oyunda avantaj sağlamaz.", 24, Dim, TextAnchor.MiddleCenter, FontStyle.Normal); Place(gs.rectTransform, C, new Vector2(0, 555), new Vector2(950, 40));
+            for (int i = 0; i < 4; i++)
+            {
+                var b = Btn("", GoldPanel, C, new Vector2(0, 400 - i * 175), new Vector2(860, 150), i == 3, 34); GoldPacks[i] = b;
+                var lab = b.GetComponentInChildren<Text>(); lab.supportRichText = true; lab.lineSpacing = 0.95f;
+                Land(b, C, new Vector2(-430 + (i % 2) * 860, 150 - (i / 2) * 200), new Vector2(820, 170));
+            }
+            AdGoldBtn = Btn("", GoldPanel, C, new Vector2(0, -330), new Vector2(860, 110), false, 30);
+            AdGoldBtn.GetComponentInChildren<Text>().supportRichText = true;
+            RestoreBtn = Btn("SATIN ALIMLARI GERİ YÜKLE", GoldPanel, C, new Vector2(0, -460), new Vector2(860, 90), false, 26);
+            GoldBack = Btn("GERİ", GoldPanel, C, new Vector2(0, -590), new Vector2(500, 120), true);
+            GoldMsg = Txt("Msg", GoldPanel, "", 28, Accent); Place(GoldMsg.rectTransform, C, new Vector2(0, -700), new Vector2(950, 50));
+            Land(gt, C, new Vector2(0, 430), new Vector2(900, 90));
+            Land(gs, C, new Vector2(0, 365), new Vector2(1400, 40));
+            Land(AdGoldBtn, C, new Vector2(-430, -240), new Vector2(820, 100));
+            Land(RestoreBtn, C, new Vector2(430, -240), new Vector2(820, 100));
+            Land(GoldBack, C, new Vector2(0, -380), new Vector2(420, 110));
+            Land(GoldMsg, C, new Vector2(0, 300), new Vector2(1400, 44));
+            GoldPanel.gameObject.SetActive(false);
         }
 
         void BuildLobby(RectTransform root)

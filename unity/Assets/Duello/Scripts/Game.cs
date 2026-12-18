@@ -132,6 +132,14 @@ namespace Duello
             for (int i = 0; i < 4; i++) { var k = i; u.ShopGuns[i].onClick.AddListener(() => { m_ShopGun = k; m_ShopSkin = Economy.Equipped(Economy.Guns[k].key); u.ShopMsg.text = ""; RenderShop(); }); }
             for (int i = 0; i < u.ShopSkins.Length; i++) { var k = i; u.ShopSkins[i].onClick.AddListener(() => { m_ShopSkin = Economy.Skins[k].Id; u.ShopMsg.text = ""; RenderShop(); }); }
             u.ShopAction.onClick.AddListener(ShopBuy);
+            // altın satın alma
+            u.BuyGoldBtn.onClick.AddListener(() => { u.GoldPanel.gameObject.SetActive(true); RenderGoldShop(); });
+            u.GoldBack.onClick.AddListener(() => { u.GoldPanel.gameObject.SetActive(false); RenderShop(); });
+            for (int i = 0; i < 4; i++) { var k = i; u.GoldPacks[i].onClick.AddListener(() => Iap.Buy(k < 3 ? Iap.Packs[k].id : Iap.Vip)); }
+            u.RestoreBtn.onClick.AddListener(Iap.Restore);
+            u.AdGoldBtn.onClick.AddListener(() => Ads.ShowRewarded(ok => { if (ok) { Economy.AddGold(Ads.ShopReward); Ads.MarkShopReward(); } RenderGoldShop(); }));
+            Iap.Changed += () => { if (u.GoldPanel.gameObject.activeInHierarchy) RenderGoldShop(); };
+            Iap.Init(); Ads.Init();
             Economy.Changed += () => { RenderGold(); m_Gun.ApplySkins(); };
         }
         bool m_ReadyFlag; float m_EnterT;
@@ -171,6 +179,27 @@ namespace Duello
             "forest" => new Color(0.3f, 0.36f, 0.2f), "desert" => new Color(0.72f, 0.62f, 0.45f), "arctic" => new Color(0.85f, 0.88f, 0.92f),
             "carbon" => new Color(0.12f, 0.12f, 0.14f), "crimson" => new Color(0.75f, 0.08f, 0.06f), "gold" => new Color(1f, 0.78f, 0.3f), _ => new Color(0.3f, 0.31f, 0.33f),
         };
+        void RenderGoldShop()
+        {
+            var u = m_Ui;
+            for (int i = 0; i < 3; i++)
+            {
+                var p = Iap.Packs[i]; var price = Iap.Price(p.id);
+                u.GoldPacks[i].GetComponentInChildren<Text>().text = $"<b>{p.name}</b>   <color=#ffd440>{price ?? "…"}</color>" + (i == 2 ? "\n<size=22><color=#7dff8a>EN AVANTAJLI</color></size>" : i == 1 ? "\n<size=22><color=#ffffffaa>%15 bonus</color></size>" : "");
+                u.GoldPacks[i].interactable = price != null;
+            }
+            var vp = Iap.Price(Iap.Vip);
+            u.GoldPacks[3].GetComponentInChildren<Text>().text = Economy.IsVip ? "<b>VIP AKTİF</b>\n<size=22>Reklamsız · günlük ödül 2 kat</size>"
+                : $"<b>VIP</b>  {vp ?? "…"}\n<size=22>Reklamsız · günlük ödül 2 kat · {Iap.VipGold:N0} altın hediye</size>";
+            u.GoldPacks[3].interactable = !Economy.IsVip && vp != null;
+            u.AdGoldBtn.gameObject.SetActive(Ads.Available);
+            int left = Ads.ShopRewardsLeft;
+            u.AdGoldBtn.GetComponentInChildren<Text>().text = left > 0 ? $"▶ REKLAM İZLE · <color=#ffd440>+{Ads.ShopReward} ALTIN</color>  <size=22>(bugün {left} hak)</size>" : "Bugünkü reklam hakların bitti";
+            u.AdGoldBtn.interactable = left > 0 && Ads.RewardedReady;
+            u.GoldMsg.text = Iap.Message.Length > 0 ? Iap.Message : (!Iap.Ready ? "Mağazaya bağlanılıyor…" : "");
+            RenderGold();
+        }
+
         void ShopBuy()
         {
             var gun = Economy.Guns[m_ShopGun].key; var s = Economy.Get(m_ShopSkin);

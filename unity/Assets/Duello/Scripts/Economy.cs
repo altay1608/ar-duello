@@ -38,6 +38,10 @@ namespace Duello
         public static int Gold { get => PlayerPrefs.GetInt("gold", 250); private set { PlayerPrefs.SetInt("gold", Mathf.Max(0, value)); PlayerPrefs.Save(); Changed?.Invoke(); } }
         public static void AddGold(int n) { if (n != 0) Gold += n; }
 
+        /// <summary>VIP: reklamsız, günlük ödül iki katı (tek seferlik satın alma).</summary>
+        public static bool IsVip => PlayerPrefs.GetInt("vip", 0) == 1;
+        public static void SetVip(bool v) { if (IsVip == v) return; PlayerPrefs.SetInt("vip", v ? 1 : 0); PlayerPrefs.Save(); Changed?.Invoke(); }
+
         public static bool Owns(string skin) => skin == "std" || PlayerPrefs.GetInt("skin_own_" + skin, 0) == 1;
         public static string Equipped(string gun) { var s = PlayerPrefs.GetString("skin_eq_" + gun, "std"); return Owns(s) ? s : "std"; }
         public static SkinDef Get(string id) { foreach (var s in Skins) if (s.Id == id) return s; return Skins[0]; }
@@ -63,6 +67,7 @@ namespace Duello
             int streak = PlayerPrefs.GetInt("daily_streak", 0);
             streak = DateTime.TryParse(last, out var ld) && (today - ld.Date).TotalDays <= 1.01 ? streak % 7 + 1 : 1;
             int g = 50 + (streak - 1) * 25 + (streak == 7 ? 150 : 0);
+            if (IsVip) g *= 2;
             PlayerPrefs.SetString("daily_last", todayS); PlayerPrefs.SetInt("daily_streak", streak);
             AddGold(g); return (g, streak);
         }

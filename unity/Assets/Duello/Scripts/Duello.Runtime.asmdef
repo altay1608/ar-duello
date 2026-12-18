@@ -9,7 +9,9 @@
         "Unity.Mathematics",
         "UnityEngine.UI",
         "Unity.InputSystem",
-        "glTFast"
+        "glTFast",
+        "Unity.Purchasing",
+        "Unity.Services.Core"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
@@ -17,12 +19,33 @@
     "overrideReferences": false,
     "precompiledReferences": [],
     "autoReferenced": true,
-    "defineConstraints": ["DUELLO_ARF", "DUELLO_IE", "DUELLO_INPUT", "DUELLO_GLTF"],
+    "defineConstraints": [
+        "DUELLO_ARF",
+        "DUELLO_IE",
+        "DUELLO_INPUT",
+        "DUELLO_GLTF"
+    ],
     "versionDefines": [
-        { "name": "com.unity.xr.arfoundation", "expression": "6.0.0", "define": "DUELLO_ARF" },
-        { "name": "com.unity.ai.inference", "expression": "2.0.0", "define": "DUELLO_IE" },
-        { "name": "com.unity.inputsystem", "expression": "1.7.0", "define": "DUELLO_INPUT" },
-        { "name": "com.unity.cloud.gltfast", "expression": "6.0.0", "define": "DUELLO_GLTF" }
+        {
+            "name": "com.unity.xr.arfoundation",
+            "expression": "6.0.0",
+            "define": "DUELLO_ARF"
+        },
+        {
+            "name": "com.unity.ai.inference",
+            "expression": "2.0.0",
+            "define": "DUELLO_IE"
+        },
+        {
+            "name": "com.unity.inputsystem",
+            "expression": "1.7.0",
+            "define": "DUELLO_INPUT"
+        },
+        {
+            "name": "com.unity.cloud.gltfast",
+            "expression": "6.0.0",
+            "define": "DUELLO_GLTF"
+        }
     ],
     "noEngineReferences": false
 }
