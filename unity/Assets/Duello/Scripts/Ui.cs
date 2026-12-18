@@ -748,7 +748,7 @@ namespace Duello
             NavLine = Img("Line", Nav, new Color(0.35f, 0.8f, 1f, 1f)); Place(NavLine.rectTransform, TL, new Vector2(160, -96), new Vector2(160, 5));
             var hair = Img("Hair", Nav, new Color(1, 1, 1, 0.12f)); Place(hair.rectTransform, TL, new Vector2(500, -99), new Vector2(880, 2));
             // günlük hediye (sağ üstte, altının solunda)
-            GiftBtn = Btn("", Nav, new Vector2(1, 1), new Vector2(-470, -70), new Vector2(96, 90), false, 20);
+            GiftBtn = Btn("", Nav, new Vector2(1, 1), new Vector2(-520, -70), new Vector2(96, 90), false, 20);
             Skin.Icon((RectTransform)GiftBtn.transform, "ic_chest", 64, 0, false);
             var gi = GiftBtn.transform.Find("Icon") as RectTransform; if (gi) { gi.anchorMin = gi.anchorMax = new Vector2(0.5f, 0.5f); gi.pivot = new Vector2(0.5f, 0.5f); gi.anchoredPosition = Vector2.zero; }
             GiftBadge = Img("Badge", GiftBtn.transform, new Color(0.2f, 0.72f, 0.38f, 1f), Round); GiftBadge.type = Image.Type.Sliced;
@@ -759,7 +759,7 @@ namespace Duello
             // sekmelerin yerine geçtiği eski tuşlar ve ekran başlıkları
             if (ShopBtn) ShopBtn.gameObject.SetActive(false);
             if (StoreBtn) StoreBtn.gameObject.SetActive(false);
-            var gd = GoldTxt.GetComponent<Dual>(); if (gd) { gd.LA = new Vector2(1, 1); gd.LPos = new Vector2(-255, -70); }
+            var gd = GoldTxt.GetComponent<Dual>(); if (gd) { gd.LA = new Vector2(1, 1); gd.LPos = new Vector2(-300, -70); }
             GoldTxt.alignment = TextAnchor.MiddleRight;
             foreach (var scr in new[] { Store, Shop }) { var tt = scr.Find("T"); if (tt) tt.gameObject.SetActive(false); }
             Nav.gameObject.SetActive(false);
