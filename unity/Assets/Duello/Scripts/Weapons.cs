@@ -29,7 +29,7 @@ namespace Duello
         {
             new() { Key = "ak", Name = "AK-74M", Model = "Models3D/ak74/ak74", Shot = "shot_ak", Auto = true, Rpm = 600, Mag = 30, Mags = 3, Pellets = 1,
                 Head = 150, Torso = 48, Limb = 20, Hip = 0.03f, Ads = 0.006f, Reload = 2.4f, Kick = 1f,
-                Pos = P(0.04f, -0.225f, -0.02f), AdsOff = P(-0.085f, 0.036f, -0.14f), AdsFov = 9, Scale = 0.5f, Flash = F(-0.09f, 0.27f, 1.2f), FlashSize = 0.2f,
+                Pos = P(0.04f, -0.225f, -0.02f), AdsOff = P(-0.085f, 0.036f, -0.02f), AdsFov = 9, Scale = 0.5f, Flash = F(-0.09f, 0.27f, 1.2f), FlashSize = 0.2f,
                 IdleClip = "AK_Idle", FireClip = "AK_Shot", ReloadClip = "AK_Reload", DrawClip = "AK_Draw" },
             new() { Key = "pistol", Name = "TABANCA", Model = "Models3D/pistol/pistol", Shot = "shot_pistol", Rpm = 320, Mag = 12, Mags = 4, Pellets = 1,
                 Head = 110, Torso = 30, Limb = 14, Hip = 0.018f, Ads = 0.005f, Reload = 1.5f, Kick = 0.7f,

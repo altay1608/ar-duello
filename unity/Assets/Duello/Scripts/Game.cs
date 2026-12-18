@@ -360,6 +360,7 @@ namespace Duello
             if (a[0] == "shop") { OpenShop(); if (a.Length > 1) { m_ShopGun = int.Parse(a[1]); m_ShopSkin = Economy.Equipped(Economy.Guns[m_ShopGun].key); RenderShop(); } }
             else if (a[0] == "range") { StartRange(); if (a.Length > 1) { m_W = a[1]; m_Gun.Want(m_W); m_Gun.Swap = 1f; } }
             else if (a[0] == "menu") ToMenu();
+            else if (a[0] == "aim") m_Aiming = a.Length < 2 || a[1] == "1";
             else if (a[0] == "ar") { var rig = m_Ar.transform.Find("AR Rig"); UnityEngine.Debug.Log($"[Duello] AR {UnityEngine.XR.ARFoundation.ARSession.state} kare {m_Ar.Frames} feed {(m_Ar.Feed ? m_Ar.Feed.Frames : -1)} kök {(rig ? rig.gameObject.activeSelf : false)}"); }
             else if (a[0] == "skin" && a.Length > 1) { m_ShopSkin = a[1]; RenderShop(); }
         }
@@ -573,7 +574,7 @@ namespace Duello
                 var g = 18 + spread * 0.7f;
                 b.anchoredPosition = i == 0 ? new Vector2(0, g) : i == 1 ? new Vector2(0, -g) : i == 2 ? new Vector2(g, 0) : new Vector2(-g, 0);
             }
-            u.Cross.gameObject.SetActive(!(w.Scope && m_Gun.Ads > 0.6f) && m_Gun.Low < 0.6f);
+            u.Cross.gameObject.SetActive(m_Gun.Ads < 0.6f && m_Gun.Low < 0.6f);   // nişan alırken gez-arpacık / dürbün kullanılır
             // artı işareti silahla birlikte kayar ve yatar
             if (RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)u.Cross.parent, AimPoint, null, out var lp))
             {
