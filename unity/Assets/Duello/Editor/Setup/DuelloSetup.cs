@@ -229,6 +229,8 @@ namespace Duello.EditorTools
 
         static void Build(BuildTarget target, string path, bool aab)
         {
+            if (EditorUserBuildSettings.activeBuildTarget != target)
+                Debug.LogWarning($"[Duello] UYARI: etkin platform {EditorUserBuildSettings.activeBuildTarget}, derlenen {target}. Platforma özel editör adımları çalışmayabilir; önce sw-ios / sw-android.");
             Setup();
             EditorUserBuildSettings.buildAppBundle = aab;
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));

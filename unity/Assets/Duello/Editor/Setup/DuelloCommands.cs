@@ -48,6 +48,11 @@ namespace Duello.EditorTools
                     case "stop": EditorApplication.ExitPlaymode(); break;
                     case "refresh": AssetDatabase.Refresh(); break;
                     case "link": Link(); break;
+                    // iOS / Android'e özel editör adımları (ARKit, ARCore, Player Accounts) yalnızca o platform etkinken derlenir:
+                    // derlemeden önce platformu değiştir, betikler yeniden yüklensin, sonra derle
+                    case "sw-ios": EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.iOS, BuildTarget.iOS); break;
+                    case "sw-android": EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android); break;
+                    case "target": Out("etkin platform: " + EditorUserBuildSettings.activeBuildTarget); break;
                     case "pasettings": PlayerAccountsSettings(); break;
                     case "cloud": Out($"bulut: proje={CloudProjectSettings.projectId} ad={CloudProjectSettings.projectName} org={CloudProjectSettings.organizationKey} kullanıcı={CloudProjectSettings.userName}"); break;
                     case "reimport": DuelloSetup.ReimportModels(); break;
