@@ -212,7 +212,9 @@ namespace Duello
             ct.localPosition = new Vector3(Mathf.Sin(ang) * R, 1.85f + Mathf.Sin(m_T * 0.21f) * 0.07f, Mathf.Cos(ang) * R);
             ct.LookAt(m_Root.TransformPoint(new Vector3(0, 1.08f, 0)));
             ct.Rotate(0, 0, Mathf.Sin(m_T * 1.9f) * 0.12f, Space.Self);
-            m_Cam.lensShift = land ? new Vector2(0.15f, 0) : new Vector2(0, -0.26f);
+            // dikeyde uzun telefonlarda menü alta yaslanır, sahne üstte kalsın diye daha çok yukarı kaydır
+            float tall = Mathf.Max(0f, Screen.height / (float)Mathf.Max(1, Screen.width) - 16f / 9f);
+            m_Cam.lensShift = land ? new Vector2(0.15f, 0) : new Vector2(0, -0.26f - tall * 0.55f);
             m_Cam.fieldOfView = 38f;
         }
 

@@ -204,11 +204,12 @@ namespace Duello
             // silahın adı (sahnenin önünde) ve geliştirici imzası
             MenuGun = Txt("Gun", Menu, "", 40, Color.white, TextAnchor.LowerLeft); MenuGun.supportRichText = true;
             MenuGun.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.7f);
-            Place(MenuGun.rectTransform, new Vector2(0.5f, 1), new Vector2(0, -150), new Vector2(900, 120)); MenuGun.alignment = TextAnchor.MiddleCenter;
+            Place(MenuGun.rectTransform, new Vector2(0.5f, 1), new Vector2(0, -230), new Vector2(900, 120)); MenuGun.alignment = TextAnchor.MiddleCenter;
             var credit = Txt("Credit", Menu, "© 2026 · Geliştirici <b>YALDUZ Web</b>", 24, new Color(1, 1, 1, 0.75f), TextAnchor.MiddleRight, FontStyle.Normal); credit.supportRichText = true;
             Place(credit.rectTransform, new Vector2(0.5f, 0), new Vector2(0, 40), new Vector2(900, 40)); credit.alignment = TextAnchor.MiddleCenter;
             // dikey: üstte sahne görünsün diye menü aşağı kayar
-            foreach (Transform ch in Menu) if (ch.TryGetComponent<Dual>(out var d) && ch != MenuGun.transform && ch != credit.transform) d.PPos.y -= 220;
+            // uzun telefonlarda boşluk üstte kalsın: menü bloğu alt kenara yaslı
+            foreach (Transform ch in Menu) if (ch.TryGetComponent<Dual>(out var d) && ch != MenuGun.transform && ch != credit.transform && d.PA == C) { d.PPos.y += 960 - 220; d.PA = new Vector2(0.5f, 0); }
 
             // yatay: solda 3B sahne, sağda başlık ve tuşlar
             const float RX = 450;
