@@ -78,7 +78,7 @@ namespace Duello
             m_Gun.Init(m_Ar.Cam, m_Ar.ViewCam);
             m_Drones.Init(m_Ar); m_Nades.Init(m_Ar);
             try { m_Pose.Init(m_Ar.Background); } catch (System.Exception e) { Debug.LogError("[Duello] vücut algılama başlatılamadı: " + e); }
-            m_Drones.OnPlayerHit = d => Hurt(d);
+            m_Drones.OnPlayerHit = (d, pos) => Hurt(d, false, AngleOf(pos));
             m_Drones.OnKilled = d => { m_Score += 100 * m_Drones.Wave; m_Kills++; AddXp(25); Toast("+" + (100 * m_Drones.Wave)); };
             m_Nades.OnExplode = OnExplode;
             m_Net.OnMessage += OnNet;
@@ -159,6 +159,14 @@ namespace Duello
                 m_DelArm = -10; Account.DeleteAccount();
             });
             Account.Changed += () => { RenderAccount(); RenderProfile(); RenderGold(); };
+            // Light Wars tarzı ekler: kalkan, üst menü sekmeleri, günlük hediye, sıralama, paket kaydırma, AR'da dene
+            u.ShieldBtn.onClick.AddListener(UseShield);
+            for (int i = 0; i < u.NavTabs.Length; i++) { int k = i; u.NavTabs[i].onClick.AddListener(() => GoTab(k)); }
+            u.GiftBtn.onClick.AddListener(ClaimGift);
+            u.BoardBack.onClick.AddListener(() => GoTab(0));
+            u.BundlePrev.onClick.AddListener(() => { m_Bundle = (m_Bundle + 1) % 2; m_BundleSel = 0; RenderBundle(); });
+            u.BundleNext.onClick.AddListener(() => { m_Bundle = (m_Bundle + 1) % 2; m_BundleSel = 0; RenderBundle(); });
+            u.BundleTry.onClick.AddListener(TryInAr);
             RenderAccount();
             Account.Start();
             Economy.Changed += () => { RenderGold(); m_Gun.ApplySkins(); };
@@ -304,6 +312,7 @@ namespace Duello
             u.BundleBuy.GetComponentInChildren<Text>().text = owned ? "SAHİPSİN" : price != null ? $"SATIN AL   ·   {price}" : "FİYAT YÜKLENİYOR…";
             u.BundleBuy.interactable = !owned && price != null;
             u.BundleMsg.text = Iap.Message.Length > 0 ? Iap.Message : (!Iap.Ready ? "Mağazaya bağlanılıyor…" : "");
+            for (int i = 0; i < u.BundleDots.Length; i++) u.BundleDots[i].color = i == m_Bundle ? Color.white : new Color(1, 1, 1, 0.3f);
         }
 
         void OpenStore(bool fromShop) { m_StoreFromShop = fromShop; Iap.Refresh(); Sfx.Play("ui_open", 0.5f); m_Ui.ShowOnly(m_Ui.Store); RenderStore(); }
@@ -330,7 +339,10 @@ namespace Duello
             for (int i = 0; i < u.PackBtns.Length; i++)
             {
                 var p = Iap.Packs[i];
-                u.PackBtns[i].GetComponentInChildren<Text>().text = $"<size=44><b>{p.gold:N0}</b></size>  <color=#ffd440>ALTIN</color>\n<color=#9fd0ff>{P(p.id)}</color>";
+                bool wk = i == Economy.WeeklyPack(Iap.Packs.Length); int bonus = wk ? Mathf.RoundToInt(p.gold * Economy.WeeklyBonus) : 0;
+                u.PackBtns[i].GetComponentInChildren<Text>().text = wk
+                    ? $"<size=44><b>{p.gold:N0}</b></size> <size=34><color=#7dff8a>+{bonus:N0}</color></size>  <color=#ffd440>ALTIN</color>\n<color=#9fd0ff>{P(p.id)}</color>"
+                    : $"<size=44><b>{p.gold:N0}</b></size>  <color=#ffd440>ALTIN</color>\n<color=#9fd0ff>{P(p.id)}</color>";
                 u.PackBtns[i].interactable = Iap.Price(p.id) != null;
             }
             u.StoreMsg.text = Iap.Message.Length > 0 ? Iap.Message : (!Iap.Ready ? "Mağazaya bağlanılıyor…" : "");
@@ -449,8 +461,9 @@ namespace Duello
             m_Ui.Hud.gameObject.SetActive(false); m_Ui.ShowOnly(m_Ui.Menu); m_Ui.MenuMsg.text = "";
             m_Pose.Running = false; Time.timeScale = 1;
             RenderProfile(); RenderGold();
-            var (dg, day) = Economy.ClaimDaily();
-            if (dg > 0) { m_Ui.MenuMsg.color = Ui.Accent; m_Ui.MenuMsg.text = $"GÜNLÜK ÖDÜL · {day}. GÜN · +{dg} ALTIN"; Sfx.Play("shell_in", 1f); }
+            m_ShieldUntil = m_FoeShieldUntil = 0; m_ShieldReady = 0;
+            if (Economy.DailyAvailable) { m_Ui.MenuMsg.color = Ui.Accent; m_Ui.MenuMsg.text = "GÜNLÜK HEDİYEN HAZIR · SAĞ ÜSTTEKİ SANDIĞA BAS"; }
+            if (m_Trial) { m_Trial = false; m_Gun.ApplySkins(); OpenStore(false); OpenBundle(m_TrialKit); }
         }
 
         void Again()
@@ -520,7 +533,7 @@ namespace Duello
                 m_DmgOut += total; m_Best = Mathf.Max(m_Best, total); if (head) m_Heads++;
                 AddXp(head ? 15 : 5); HitMarker(head, false);
                 Sfx.Play("body_hit", 0.5f, head ? 1.3f : 1f);
-                if (m_Mode == Mode.Solo) { m_EHp -= total; if (m_EHp <= 0) BotDown(); }
+                if (m_Mode == Mode.Solo) { if (Time.time < m_FoeShieldUntil) { Toast("KALKAN!", 0.6f); Sfx.Play("ui_select", 0.8f, 0.7f); } else { m_EHp -= total; if (m_EHp <= 0) BotDown(); } }
             }
             if (m_Mode == Mode.Net) m_Net.Send(new Dictionary<string, object> { ["t"] = "shot", ["w"] = m_W, ["hits"] = hits });
             if (crateHit) CollectCrate();
@@ -562,7 +575,7 @@ namespace Duello
         void SwapWeapon()
         {
             if (m_Reloading || !Alive || m_Gun.Swap > 0.05f) return;
-            var own = System.Array.FindAll(Weapons.All, x => Economy.OwnsWeapon(x.Key));
+            var own = System.Array.FindAll(Weapons.All, x => Economy.OwnsWeapon(x.Key) || (m_Trial && System.Array.IndexOf(m_TrialGuns, x.Key) >= 0));
             if (own.Length < 2) { Toast("Başka silahın yok · CEPHANELİK'ten aç", 1.2f); return; }
             var i = System.Array.FindIndex(own, x => x.Key == m_W);
             m_W = own[(i + 1) % own.Length].Key; m_Gun.Want(m_W); m_Gun.Swap = 1f; m_Firing = false; m_Bloom = 0;
@@ -588,7 +601,7 @@ namespace Duello
                 if (m_Mode == Mode.Net) m_Net.Send("flash");
                 return;
             }
-            if (dist < 1.4f) Hurt(Mathf.Lerp(60, 15, dist / 1.4f));
+            if (dist < 1.4f) Hurt(Mathf.Lerp(60, 15, dist / 1.4f), false, AngleOf(p));
             if (m_Mode == Mode.Range) { m_Drones.Explosion(p, R, 250); return; }
             // insan rakip: patlamanın ekrandaki dairesi gövdeye değiyor mu
             var s = cam.WorldToScreenPoint(p);
@@ -601,8 +614,10 @@ namespace Duello
             if (m_Mode == Mode.Net) m_Net.Send(new Dictionary<string, object> { ["t"] = "shot", ["w"] = "grenade", ["hits"] = new List<string> { "torso" } });
         }
 
-        void Hurt(float d, bool penalty = false)
+        void Hurt(float d, bool penalty = false, float? ang = null)
         {
+            if (m_Mode != Mode.Net && !penalty && Time.time < m_ShieldUntil) { ShieldBlocked(); return; }
+            if (!penalty) Arc(ang ?? FoeAngle());
             if (m_Mode != Mode.Net) { if (!Alive) return; m_Hp -= d; }
             m_DmgIn += Mathf.Max(0, d);
             m_HurtA = Mathf.Min(1f, 0.7f + d / 90f);
@@ -630,6 +645,7 @@ namespace Duello
         {
             if (m_Dead || Time.time < m_EnemyDownUntil) return;
             if (!m_Pose.HasPose) { m_BotNext = Mathf.Max(m_BotNext, Time.time + 0.9f); return; }
+            if (m_EHp < m_EMax * 0.45f && Time.time > m_BotShieldReady) { m_FoeShieldUntil = Time.time + 3f; m_BotShieldReady = Time.time + 25f; Toast("GÖLGE KALKAN AÇTI", 1.2f); Sfx.Play("weapon_change", 0.7f, 1.5f); }
             if (Time.time < m_BotNext) return;
             m_BotNext = Time.time + 1.3f + Random.value * 1.7f;
             Sfx.Play("enemy_attack", 0.5f);
@@ -695,6 +711,7 @@ namespace Duello
             m_Ui.Again.GetComponentInChildren<UnityEngine.UI.Text>().text = m_Mode == Mode.Net ? "RÖVANŞ" : "TEKRAR OYNA";
             m_Xp = 0; Time.timeScale = 1; m_Paused = false;
             m_Ui.ShowOnly(m_Ui.End);
+            if (counted) _ = Leaderboard.Submit(MyName());
         }
 
         // ---------- kare döngüsü ----------
@@ -738,6 +755,16 @@ namespace Duello
             m_Ui.White.color = new Color(1, 1, 1, m_WhiteA);
             if (m_BannerT > 0) { m_BannerT -= dt; if (m_BannerT <= 0) m_Ui.Banner.text = ""; }
             if (m_ToastT > 0) { m_ToastT -= dt; if (m_ToastT <= 0) m_Ui.Toast.text = ""; }
+            for (int i = 0; i < m_ArcT.Length; i++) { if (m_ArcT[i] > 0) m_ArcT[i] -= dt; var ac = m_Ui.Arcs[i].color; ac.a = Mathf.Clamp01(m_ArcT[i] / 1.2f) * 0.95f; m_Ui.Arcs[i].color = ac; }
+            { float t = Time.time, sa = 0;
+              if (t < m_ShieldUntil) sa = (0.5f + 0.2f * Mathf.Sin(t * 7f)) * Mathf.Clamp01((m_ShieldUntil - t) / 0.4f);
+              m_ShieldHitT = Mathf.Max(0, m_ShieldHitT - dt * 3f); sa = Mathf.Min(1f, sa + m_ShieldHitT * 0.5f);
+              var sc2 = m_Ui.ShieldFx.color; sc2.a = sa; m_Ui.ShieldFx.color = sc2;
+              bool ready = t >= m_ShieldReady; m_Ui.ShieldTxt.text = ready ? "KALKAN" : $"KALKAN\n{Mathf.CeilToInt(m_ShieldReady - t)}";
+              m_Ui.ShieldBtn.GetComponent<UnityEngine.UI.Image>().color = new Color(0.35f, 0.85f, 1f, ready ? 0.35f : 0.1f); }
+            if (m_NavMsgT > 0) { m_NavMsgT -= dt; if (m_NavMsgT <= 0) m_Ui.NavMsg.text = ""; }
+            if (m_Ui.Nav.gameObject.activeSelf) m_Ui.GiftBadge.gameObject.SetActive(Economy.DailyAvailable);
+            if (m_Ui.Store.gameObject.activeSelf && Time.unscaledTime > m_NextStoreTick) { m_NextStoreTick = Time.unscaledTime + 1f; RenderOffer(); }
             if (m_HitT > 0) { m_HitT -= dt; var c = m_Ui.HitMark.color; c.a = Mathf.Clamp01(m_HitT / 0.25f); m_Ui.HitMark.color = c; }
         }
 
@@ -751,12 +778,26 @@ namespace Duello
             u.HpFill.color = m_Hp / Mathf.Max(1, m_MaxHp) < 0.3f ? Ui.Red : Color.white;
             u.HpText.text = Mathf.Max(0, Mathf.RoundToInt(m_Hp)).ToString();
             u.NadeTxt.text = $"BOMBA\n{m_Nade}"; u.FlashTxt.text = $"FLAŞ\n{m_Flash}";
+            // rakip adı + can çubuğu (kırmızı iz gecikmeli iner)
+            bool bar = m_Mode == Mode.Solo || m_Mode == Mode.Net;
+            u.EBar.gameObject.SetActive(bar);
+            SetPos(u.Score, new Vector2(0, bar ? -118 : -70));
+            if (bar)
+            {
+                float frac = Mathf.Clamp01(m_EHp / Mathf.Max(1, m_EMax));
+                m_ETrail = frac >= m_ETrail ? frac : Mathf.MoveTowards(m_ETrail, frac, Time.unscaledDeltaTime * 0.45f);
+                u.EFill.rectTransform.anchorMax = new Vector2(frac, 1); u.ETrail.rectTransform.anchorMax = new Vector2(m_ETrail, 1);
+                u.EFill.color = Time.time < m_FoeShieldUntil ? new Color(0.45f, 0.9f, 1f) : new Color(1, 1, 1, 0.95f);
+                u.EName.text = m_Mode == Mode.Solo ? "GÖLGE" : m_Foe.ToUpperInvariant();
+            }
+            RenderAmmoSegs(w, inv);
+            RenderFoeShield();
             switch (m_Mode)
             {
-                case Mode.Solo: u.Score.text = $"BOT {Mathf.Max(0, Mathf.RoundToInt(m_EHp))}  ·  ELEME {m_Kills}"; u.Timer.text = ""; break;
+                case Mode.Solo: u.Score.text = $"ELEME {m_Kills}"; u.Timer.text = ""; break;
                 case Mode.Range: u.Score.text = $"DALGA {m_Drones.Wave}  ·  SKOR {m_Score}  ·  KALAN {m_Drones.List.Count}"; u.Timer.text = ""; break;
                 case Mode.Net:
-                    u.Score.text = $"SEN {m_Kills} - {m_EKills} {m_Foe.ToUpperInvariant()}  ·  RAKİP CAN {Mathf.RoundToInt(m_EHp)}";
+                    u.Score.text = $"SEN {m_Kills} - {m_EKills} {m_Foe.ToUpperInvariant()}";
                     var s = Mathf.CeilToInt(m_Left); u.Timer.text = (m_Phase == "hide" ? (m_Role == "hider" ? "SAKLAN " : "BEKLE ") : "") + $"{s / 60}:{s % 60:00}"; break;
             }
             // kamera görüntüsü gelmiyorsa nedenini göster (AR oturumu durumu)
@@ -790,6 +831,151 @@ namespace Duello
                 if (off) { var right = vp.z < 0 ? vp.x < 0.5f : vp.x > 0.5f; u.Threat.rectTransform.anchorMin = u.Threat.rectTransform.anchorMax = new Vector2(right ? 0.96f : 0.04f, 0.5f); u.Threat.rectTransform.anchoredPosition = Vector2.zero; tc.a = Mathf.PingPong(Time.time * 4, 1); }
             }
             u.Threat.color = tc;
+        }
+
+        // ---------- Light Wars tarzı ekler ----------
+        float m_ETrail = 1, m_ShieldUntil, m_ShieldReady, m_FoeShieldUntil, m_BotShieldReady, m_ShieldHitT, m_LastFoeAng, m_NavMsgT, m_NextStoreTick;
+        readonly float[] m_ArcT = new float[4]; int m_ArcI, m_SegN = -1;
+        bool m_Trial; int m_TrialKit; string[] m_TrialGuns = new string[0];
+
+        /// <summary>Dünyadaki noktanın oyuncuya göre yönü (0 = önde, 90 = sağda).</summary>
+        float AngleOf(Vector3 world) { var v = m_Ar.Cam.transform.InverseTransformPoint(world); return Mathf.Atan2(v.x, v.z) * Mathf.Rad2Deg; }
+        /// <summary>Rakip kamerada görünüyorsa ekrandaki yönü, görünmüyorsa son bilinen yön.</summary>
+        float FoeAngle()
+        {
+            if (m_Pose.HasPose && m_Pose.Screen != null && m_Pose.Screen.Length > 12)
+            {
+                var pt = (m_Pose.Screen[11] + m_Pose.Screen[12]) * 0.5f;
+                m_LastFoeAng = Mathf.Atan2(pt.x - Screen.width * 0.5f, pt.y - Screen.height * 0.5f) * Mathf.Rad2Deg;
+                return m_LastFoeAng;
+            }
+            return m_LastFoeAng + Random.Range(-25f, 25f);
+        }
+        void Arc(float ang) { int i = m_ArcI++ % m_ArcT.Length; m_Ui.Arcs[i].rectTransform.localRotation = Quaternion.Euler(0, 0, -ang); m_ArcT[i] = 1.2f; }
+
+        void UseShield()
+        {
+            if (!m_Running || m_Paused || !Alive || Time.time < m_ShieldReady) return;
+            m_ShieldReady = Time.time + 25f; m_ShieldUntil = Time.time + 4f;
+            Sfx.Play("weapon_change", 0.9f, 1.6f); Banner("KALKAN", 0.8f); Sfx.Vibrate(false);
+            if (m_Mode == Mode.Net) m_Net.Send("shield");
+        }
+        void ShieldBlocked() { m_ShieldHitT = 1f; Sfx.Play("ui_select", 0.9f, 0.7f); Toast("KALKAN ENGELLEDİ", 0.8f); }
+
+        void RenderAmmoSegs(WeaponDef w, (int ammo, int mags) inv)
+        {
+            var box = m_Ui.AmmoSegs; int n = Mathf.Clamp(w.Mag, 1, 40);
+            if (n != m_SegN)
+            {
+                m_SegN = n;
+                for (int i = box.childCount - 1; i >= 0; i--) Destroy(box.GetChild(i).gameObject);
+                float H = box.rect.height > 10 ? box.rect.height : 300f, gap = n <= 15 ? 5 : n <= 30 ? 3 : 2, sh = (H - gap * (n - 1)) / n;
+                for (int i = 0; i < n; i++)
+                {
+                    var img = Ui.Img("seg", box, Color.white); var r = img.rectTransform;
+                    r.anchorMin = new Vector2(0, 1); r.anchorMax = new Vector2(1, 1); r.pivot = new Vector2(0.5f, 1);
+                    r.offsetMin = new Vector2(0, 0); r.offsetMax = new Vector2(0, 0); r.sizeDelta = new Vector2(0, sh); r.anchoredPosition = new Vector2(0, -i * (sh + gap));
+                }
+            }
+            int full = m_Reloading ? Mathf.FloorToInt(n * Mathf.Clamp01(1f - (m_ReloadEnd - Time.time) / Mathf.Max(0.1f, w.Reload))) : Mathf.CeilToInt(inv.ammo * n / (float)Mathf.Max(1, w.Mag));
+            bool low = !m_Reloading && inv.ammo <= Mathf.Max(1, w.Mag / 4);
+            for (int i = 0; i < box.childCount; i++)
+            {
+                bool on = (n - 1 - i) < full;   // alttan dolar, üstten boşalır
+                box.GetChild(i).GetComponent<UnityEngine.UI.Image>().color = on ? (low ? new Color(1f, 0.35f, 0.3f, 0.95f) : new Color(1, 1, 1, 0.92f)) : new Color(1, 1, 1, 0.16f);
+            }
+        }
+
+        void RenderFoeShield()
+        {
+            var fs = m_Ui.FoeShield; var c = fs.color; c.a = 0;
+            if (Time.time < m_FoeShieldUntil && m_Pose.HasPose && m_Pose.Screen != null && m_Pose.Screen.Length > 24)
+            {
+                var s = m_Pose.Screen; var top = s[0]; var hip = (s[23] + s[24]) * 0.5f; var mid = (top + hip) * 0.5f;
+                float px = Mathf.Max(220f, Vector2.Distance(top, hip) * 2.1f);
+                var parent = (RectTransform)fs.transform.parent;
+                if (RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, mid, null, out var lp) &&
+                    RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, mid + new Vector2(px, 0), null, out var lp2))
+                {
+                    fs.rectTransform.anchorMin = fs.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+                    fs.rectTransform.anchoredPosition = lp; float sz = Mathf.Abs(lp2.x - lp.x); fs.rectTransform.sizeDelta = new Vector2(sz, sz);
+                    c.a = (0.65f + 0.2f * Mathf.Sin(Time.time * 6f)) * Mathf.Clamp01((m_FoeShieldUntil - Time.time) / 0.4f);
+                }
+            }
+            fs.color = c;
+        }
+
+        // üst menü sekmeleri
+        void GoTab(int i)
+        {
+            m_Stage.Showcase = false;
+            switch (i)
+            {
+                case 0: m_Stage.Force(null, null); m_Ui.ShowOnly(m_Ui.Menu); RenderProfile(); RenderGold(); break;
+                case 1: OpenShop(); break;
+                case 2: OpenBoard(); break;
+                case 3: OpenStore(false); break;
+            }
+        }
+
+        void ClaimGift()
+        {
+            var (g, day) = Economy.ClaimDaily();
+            if (g > 0) { m_Ui.NavMsg.text = $"GÜNLÜK HEDİYE · {day}. GÜN · +{g} ALTIN"; Sfx.Play("shell_in", 1f); Sfx.Play("ui_buy", 0.6f); RenderGold(); if (m_Ui.MenuMsg.text.StartsWith("GÜNLÜK")) m_Ui.MenuMsg.text = ""; }
+            else { m_Ui.NavMsg.text = "Bugünkü hediyeni aldın · yarın yine gel"; Sfx.Play("ui_error", 0.5f); }
+            m_NavMsgT = 3f;
+        }
+
+        // sıralama
+        async void OpenBoard()
+        {
+            var u = m_Ui; m_Stage.Force(null, null); u.ShowOnly(u.Board);
+            for (int i = 0; i < 11; i++) { u.BoardRank[i].text = u.BoardName[i].text = u.BoardLvl[i].text = u.BoardWins[i].text = u.BoardXp[i].text = ""; }
+            u.BoardMsg.text = "Yükleniyor…"; u.BoardTotal.text = "";
+            await Leaderboard.Submit(MyName());
+            bool ok = await Leaderboard.Fetch();
+            if (!u.Board.gameObject.activeSelf) return;
+            RenderBoard(ok);
+        }
+        void RenderBoard(bool ok)
+        {
+            var u = m_Ui; var top = Leaderboard.Top;
+            u.BoardMsg.text = !ok ? Leaderboard.Error : top.Count == 0 ? "Henüz kimse yok · ilk sen ol!" : "";
+            u.BoardTotal.text = ok ? $"{Leaderboard.Total:N0} OYUNCU" : "";
+            void Fill(int i, Leaderboard.Row r)
+            {
+                var col = r.Me ? Ui.Accent : Color.white;
+                u.BoardRank[i].text = r.Rank <= 3 ? $"<color=#ffd440>{r.Rank}</color>" : r.Rank.ToString(); u.BoardRank[i].supportRichText = true;
+                u.BoardName[i].text = r.Me ? r.Name + "  (SEN)" : r.Name; u.BoardName[i].color = col;
+                u.BoardLvl[i].text = r.Lvl.ToString(); u.BoardWins[i].text = r.Wins.ToString(); u.BoardXp[i].text = r.Xp.ToString("N0");
+                u.BoardRowBg[i].color = r.Me ? new Color(1f, 0.83f, 0.25f, 0.16f) : (i % 2 == 0 && i < 10 ? new Color(1, 1, 1, 0.045f) : new Color(1, 1, 1, 0));
+            }
+            for (int i = 0; i < 10; i++) if (i < top.Count) Fill(i, top[i]);
+            if (Leaderboard.Mine is { } me) Fill(10, me);
+            else if (ok) { u.BoardName[10].text = "Bir maç oyna, sıralamaya gir"; u.BoardName[10].color = Ui.Dim; }
+        }
+
+        // haftanın fırsatı
+        void RenderOffer()
+        {
+            var u = m_Ui; int wk = Economy.WeeklyPack(Iap.Packs.Length); var left = Economy.WeeklyLeft();
+            string tl = left.TotalDays >= 1 ? $"{(int)left.TotalDays}G {left.Hours}S" : $"{left.Hours}S {left.Minutes}D";
+            for (int i = 0; i < u.PackTag.Length; i++)
+            {
+                u.PackTag[i].transform.parent.gameObject.SetActive(i == wk);
+                if (i == wk) u.PackTag[i].text = $"HAFTANIN FIRSATI +%50 · {tl}";
+            }
+        }
+
+        // AR'da dene: paketteki silahlarla drone savaşı
+        void TryInAr()
+        {
+            m_Trial = true; m_TrialKit = m_Bundle; m_TrialGuns = BundleGuns[m_Bundle]; var skin = m_Bundle == 1 ? "gold" : "std";
+            m_Stage.Showcase = false; m_Stage.Force(null, null);
+            StartRange();
+            m_W = m_TrialGuns[Mathf.Min(m_BundleSel, m_TrialGuns.Length - 1)]; m_Gun.Want(m_W); m_Gun.Swap = 1f;
+            foreach (var g in m_TrialGuns) m_Gun.ApplySkin(g, skin);
+            Banner("DENEME", 1.6f); Toast("Paketteki silahları dene · SİLAH tuşuyla değiştir", 3f);
         }
 
         void Banner(string t, float s) { m_Ui.Banner.text = t; m_BannerT = s; }

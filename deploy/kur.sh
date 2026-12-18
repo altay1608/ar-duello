@@ -40,6 +40,7 @@ NoNewPrivileges=true
 ProtectSystem=full
 ProtectHome=true
 PrivateTmp=true
+StateDirectory=ar-duello
 MemoryMax=300M
 
 [Install]

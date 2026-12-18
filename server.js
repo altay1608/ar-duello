@@ -16,6 +16,54 @@ const MODES = {
   hunt:    { hp: 300, hide: 20000, duration: 90000, crates: false },     // saklambaç: avcı süre dolmadan bulmalı
 };
 const AWAY_GRACE = 4000, AWAY_DMG = 25, CRATE_EVERY = 25000, CRATE_HEAL = 150;
+const SHIELD_MS = 4000, SHIELD_COOLDOWN = 25000;   // kalkan: 4 sn hasar almaz, 25 sn'de bir
+
+/* ---------- sıralama: oyuncunun toplam XP / galibiyet / elemesi (dosyada saklanır) ---------- */
+const DATA = process.env.STATE_DIRECTORY || path.join(__dirname, 'data');
+const BOARD_FILE = path.join(DATA, 'board.json');
+let board = new Map();
+try { board = new Map(Object.entries(JSON.parse(fs.readFileSync(BOARD_FILE, 'utf8')))); } catch { }
+let boardDirty = false;
+setInterval(() => {
+  if (!boardDirty) return; boardDirty = false;
+  try { fs.mkdirSync(DATA, { recursive: true }); fs.writeFileSync(BOARD_FILE + '.tmp', JSON.stringify(Object.fromEntries(board))); fs.renameSync(BOARD_FILE + '.tmp', BOARD_FILE); }
+  catch (e) { console.error('sıralama kaydedilemedi', e.message); }
+}, 10000);
+const lvlOf = xp => Math.min(99, 1 + Math.floor(Math.sqrt(xp / 120)));
+const sortedBoard = () => [...board.entries()].sort((a, b) => b[1].xp - a[1].xp || b[1].wins - a[1].wins);
+const rowOf = (pid, v, rank) => ({ rank, name: v.name, lvl: lvlOf(v.xp), xp: v.xp, wins: v.wins, kills: v.kills, me: false });
+const scoreHits = new Map();   // ip -> {n, t}  (sel koruması)
+function readBody(req, cb) {
+  let n = 0, chunks = [];
+  req.on('data', c => { n += c.length; if (n > 2048) { req.destroy(); return; } chunks.push(c); });
+  req.on('end', () => { try { cb(JSON.parse(Buffer.concat(chunks).toString('utf8'))); } catch { cb(null); } });
+}
+function api(req, res, p) {
+  const json = (code, o) => res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }).end(JSON.stringify(o));
+  if (p === '/api/top' && req.method === 'GET') {
+    const pid = String(new URL(req.url, 'http://x').searchParams.get('pid') || '').slice(0, 80);
+    const all = sortedBoard(); const top = all.slice(0, 20).map(([id, v], i) => Object.assign(rowOf(id, v, i + 1), { me: id === pid }));
+    const i = pid ? all.findIndex(([id]) => id === pid) : -1;
+    return json(200, { top, me: i >= 0 ? Object.assign(rowOf(pid, all[i][1], i + 1), { me: true }) : null, total: all.length });
+  }
+  if (p === '/api/score' && req.method === 'POST') {
+    const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim(), t = now();
+    const h = scoreHits.get(ip) || { n: 0, t }; if (t - h.t > 60000) { h.n = 0; h.t = t; } h.n++; scoreHits.set(ip, h);
+    if (h.n > 20) return json(429, { ok: false });
+    return readBody(req, b => {
+      const pid = b && typeof b.pid === 'string' ? b.pid.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 80) : '';
+      if (pid.length < 8) return json(400, { ok: false });
+      const n = (v, max) => Math.max(0, Math.min(max, parseInt(v, 10) || 0));
+      const prev = board.get(pid) || { xp: 0, wins: 0, kills: 0 };
+      // değerler sadece artabilir ve tek seferde makul ölçüde
+      const v = { name: cleanName(b.name), xp: Math.max(prev.xp, n(b.xp, prev.xp + 20000)), wins: Math.max(prev.wins, n(b.wins, prev.wins + 50)), kills: Math.max(prev.kills, n(b.kills, prev.kills + 500)), at: t };
+      board.set(pid, v); boardDirty = true;
+      if (board.size > 50000) { const old = [...board.entries()].sort((a, c) => a[1].at - c[1].at)[0]; board.delete(old[0]); }
+      const all = sortedBoard(); json(200, { ok: true, rank: all.findIndex(([id]) => id === pid) + 1, total: all.length });
+    });
+  }
+  json(404, { ok: false });
+}
 
 /* ---------- statik dosyalar ---------- */
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -24,6 +72,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 const server = http.createServer((req, res) => {
   let p;
   try { p = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { res.writeHead(400).end(); return; }
+  if (p.startsWith('/api/')) { api(req, res, p); return; }
   if (p === '/health') { res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ok: true, rooms: rooms.size })); return; }
   if (p.endsWith('/')) p += 'index.html';
   const file = path.normalize(path.join(PUB, p));
@@ -58,7 +107,7 @@ function maybeStart(r) {
 function startMatch(r) {
   const M = MODES[r.mode], t = now();
   r.state = 'playing'; r.crate = null; r.nextCrate = t + 12000; r.lastState = 0;
-  r.players.forEach(p => Object.assign(p, { hp: M.hp, kills: 0, deaths: 0, alive: true, lastShot: 0, respawnAt: 0, awaySince: 0, awayTick: 0, role: null }));
+  r.players.forEach(p => Object.assign(p, { hp: M.hp, kills: 0, deaths: 0, alive: true, lastShot: 0, respawnAt: 0, awaySince: 0, awayTick: 0, role: null, shieldUntil: 0, shieldReady: 0 }));
   if (r.mode === 'hunt') {
     r.flip = !r.flip;
     r.players[r.flip ? 0 : 1].role = 'seeker'; r.players[r.flip ? 1 : 0].role = 'hider';
@@ -74,6 +123,7 @@ function endMatch(r, winner, reason) {
 }
 function damage(r, from, to, dmg, zone) {
   if (!to || !to.alive || r.state !== 'playing') return;
+  if (to.shieldUntil > now() && zone !== 'penalty') { cast(r, { t: 'blocked', to: to.id }); return; }
   to.hp = Math.max(0, to.hp - dmg);
   cast(r, { t: 'hit', from: from ? from.id : null, to: to.id, dmg, zone, hp: to.hp });
   if (to.hp > 0) return;
@@ -143,6 +193,11 @@ const H = {
     let dmg = 0, best = null;
     for (const z of hits) if (ZONES.includes(z)) { dmg += w.dmg[z]; if (!best || ZONES.indexOf(z) < ZONES.indexOf(best)) best = z; }
     if (dmg > 0 && o) damage(r, p, o, dmg, best);
+  },
+  shield(p) {                                                      // kalkan: kısa süre hasar almaz
+    const r = p.room, t = now(); if (!r || r.state !== 'playing' || !p.alive || t < (p.shieldReady || 0)) return;
+    p.shieldUntil = t + SHIELD_MS; p.shieldReady = t + SHIELD_COOLDOWN;
+    cast(r, { t: 'shield', id: p.id, ms: SHIELD_MS });
   },
   flash(p) {                                                       // flaş bombası: rakibin ekranı beyazlar
     const r = p.room, t = now(); if (!r || r.state !== 'playing' || !p.alive || r.phase === 'hide' || p.role === 'hider' || t - (p.lastFlash || 0) < 6000) return;

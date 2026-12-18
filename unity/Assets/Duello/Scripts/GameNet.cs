@@ -67,6 +67,13 @@ namespace Duello
                     if (m.I("id") == m_CrateId) RemoveCrate();
                     if (m.I("by") == m_Me) m_Hp = (float)m.N("hp"); else if (m.S("kind") == "hp") m_EHp = (float)m.N("hp");
                     Grant(m.S("kind"), m.I("by") == m_Me); break;
+                case "shield":
+                    if (m.I("id") == m_Me) m_ShieldUntil = Time.time + (float)m.N("ms", 4000) / 1000f;
+                    else { m_FoeShieldUntil = Time.time + (float)m.N("ms", 4000) / 1000f; Toast($"{m_Foe.ToUpperInvariant()} KALKAN AÇTI", 1.2f); Sfx.Play("weapon_change", 0.7f, 1.5f); }
+                    break;
+                case "blocked":
+                    if (m.I("to") == m_Me) ShieldBlocked(); else { Toast("KALKAN!", 0.6f); Sfx.Play("ui_select", 0.8f, 0.7f); }
+                    break;
                 case "end": OnEnd(m); break;
             }
         }

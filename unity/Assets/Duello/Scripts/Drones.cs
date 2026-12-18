@@ -14,7 +14,7 @@ namespace Duello
     {
         public readonly List<Drone> List = new();
         public int Wave { get; private set; }
-        public System.Action<float> OnPlayerHit;           // hasar
+        public System.Action<float, Vector3> OnPlayerHit;   // hasar, drone'un yeri
         public System.Action<Drone> OnKilled;
         ArRig m_Ar; GameObject m_Prefab; Material m_Eye, m_Rotor;
         Vector3 m_Fwd;
@@ -145,7 +145,7 @@ namespace Duello
                         Sfx.PlayAt("enemy_attack", tr.position, 0.8f);
                         Fx.Tracer(tr.position, cam.position + cam.right * Random.Range(-0.2f, 0.2f) - Vector3.up * 0.2f);
                         var dist = Vector3.Distance(tr.position, cam.position);
-                        if (Random.value < Mathf.Lerp(0.75f, 0.35f, dist / 7f)) OnPlayerHit?.Invoke(Random.Range(8f, 15f));
+                        if (Random.value < Mathf.Lerp(0.75f, 0.35f, dist / 7f)) OnPlayerHit?.Invoke(Random.Range(8f, 15f), tr.position);
                     }
                 }
                 else if (t > d.NextShot)

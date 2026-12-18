@@ -77,7 +77,7 @@ namespace Duello
             {
                 var id = it.Product.definition.id;
                 if (id == Founder || id == Deluxe) ApplyKit(id, true);
-                else foreach (var p in Packs) if (p.id == id) Economy.AddGold(p.gold);
+                else for (int i = 0; i < Packs.Length; i++) if (Packs[i].id == id) Economy.AddGold(Packs[i].gold + (i == Economy.WeeklyPack(Packs.Length) ? Mathf.RoundToInt(Packs[i].gold * Economy.WeeklyBonus) : 0));
             }
             s_C.ConfirmPurchase(order);
             Message = "Teşekkürler! Satın alma tamamlandı."; Sfx.Play("ui_buy", 0.9f);

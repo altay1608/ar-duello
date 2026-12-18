@@ -18,6 +18,8 @@ namespace Duello
     {
         public static bool Ready { get; private set; }
         public static bool Linked { get; private set; }
+        /// <summary>Giriş yapılmış oyuncunun kalıcı kimliği (yoksa null).</summary>
+        public static string PlayerId { get { try { return AuthenticationService.Instance.IsSignedIn ? AuthenticationService.Instance.PlayerId : null; } catch { return null; } } }
         public static string Message { get; private set; } = "";
         public static bool Busy { get; private set; }
         public static event Action Changed;

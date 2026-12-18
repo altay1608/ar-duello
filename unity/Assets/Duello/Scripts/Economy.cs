@@ -69,6 +69,22 @@ namespace Duello
         public static int MatchReward(int score, int kills, int heads, bool won, bool online)
             => Mathf.Clamp(1 + kills + heads / 2 + (won ? (online ? 8 : 3) : 0), 1, 20);
 
+        public static bool DailyAvailable => PlayerPrefs.GetString("daily_last", "") != DateTime.Now.Date.ToString("yyyy-MM-dd");
+
+        /// <summary>Haftanın fırsatı: her hafta bir altın paketi %50 fazla altın verir (pazartesi 00:00'da değişir).</summary>
+        public static int WeeklyPack(int count)
+        {
+            var monday = new DateTime(2026, 1, 5);   // bir pazartesi
+            int week = (int)Math.Floor((DateTime.Now.Date - monday).TotalDays / 7.0);
+            return ((week % count) + count) % count;
+        }
+        public static TimeSpan WeeklyLeft()
+        {
+            var d = DateTime.Now; int dow = ((int)d.DayOfWeek + 6) % 7;   // pazartesi = 0
+            return d.Date.AddDays(7 - dow) - d;
+        }
+        public const float WeeklyBonus = 0.5f;
+
         /// <summary>Günlük giriş ödülü: üst üste girdikçe artar (7 günde sıfırlanır). Bugün alınmadıysa verir, miktarı döner.</summary>
         public static (int gold, int day) ClaimDaily()
         {

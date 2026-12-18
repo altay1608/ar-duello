@@ -25,6 +25,15 @@ namespace Duello
         public Text BundleTitle, BundleSub, BundleCoin, BundleMsg; public Button BundleClose, BundleBuy; public Button[] BundleTiles = new Button[5];
         public RawImage[] BundleIcons = new RawImage[5]; public Image[] BundleSel = new Image[5], BundleSwatch = new Image[5]; public Text[] BundleTileTxt = new Text[5];
         public RawImage[][] KitIcons = new RawImage[2][]; public Text[] KitTitle = new Text[2];
+        // oyun içi (Light Wars tarzı)
+        public RectTransform EBar, AmmoSegs; public Text EName, ShieldTxt; public Image EFill, ETrail, ShieldFx, FoeShield; public Image[] Arcs = new Image[4]; public Button ShieldBtn;
+        // sıralama
+        public RectTransform Board; public Text BoardMsg, BoardTotal; public Button BoardBack; public Image[] BoardRowBg = new Image[11];
+        public Text[] BoardRank = new Text[11], BoardName = new Text[11], BoardLvl = new Text[11], BoardWins = new Text[11], BoardXp = new Text[11];
+        // üst menü çubuğu
+        public RectTransform Nav; public Button[] NavTabs = new Button[4]; public Image NavLine; public Button GiftBtn; public Image GiftBadge; public Text NavMsg;
+        // mağaza ve paket ekleri
+        public Text[] PackTag; public Button BundlePrev, BundleNext, BundleTry; public Image[] BundleDots = new Image[2];
         public Text AccStatus, AccMsg, AccBtnLabel; public Button AccBtn, AccSignIn, AccOther, AccDelete, AccBack, AccPortal;
         // mağaza
         public Text GoldTxt, ShopGold, ShopName, ShopMsg, SkinTitle, StoreGold, StoreMsg; public Button ShopBtn, StoreBtn, ShopAction, ShopBack, BuyGoldBtn, StoreBack, RestoreBtn; public Button[] KitBtns, PackBtns; public Image[] StatBars; public Image[] ShopLocks = new Image[4]; public Text[] StatVals; public Button[] ShopGuns = new Button[4], ShopSkins; public Image[] ShopSwatch;
@@ -55,11 +64,11 @@ namespace Duello
             u.Root = cgo.GetComponent<RectTransform>();
             var safe = Rect("Safe", u.Root); Stretch(safe); safe.gameObject.AddComponent<SafeArea>();
 
-            u.BuildHud(safe); u.BuildMenu(safe); u.BuildLobby(safe); u.BuildPause(safe); u.BuildEnd(safe); u.BuildSettings(safe); u.BuildShop(safe); u.BuildStore(safe); u.BuildBundle(safe); u.BuildAccount(safe);
+            u.BuildHud(safe); u.BuildMenu(safe); u.BuildLobby(safe); u.BuildPause(safe); u.BuildEnd(safe); u.BuildSettings(safe); u.BuildShop(safe); u.BuildStore(safe); u.BuildBundle(safe); u.BuildAccount(safe); u.BuildBoard(safe); u.BuildNav(safe);
             // hasar kırmızısı ve flaş beyazı güvenli alana değil tüm ekrana yayılır (çentik kenarları dahil)
             var fx = Rect("ScreenFx", u.Root); Stretch(fx); fx.SetSiblingIndex(0);
             u.Hurt.transform.SetParent(fx, false); u.White.transform.SetParent(fx, false);
-            foreach (var scr in new[] { u.Settings, u.Pause, u.End, u.Lobby, u.Store, u.AccountScr }) Skin.Grid(scr, 0.9f);
+            foreach (var scr in new[] { u.Settings, u.Pause, u.End, u.Lobby, u.Store, u.AccountScr, u.Board }) Skin.Grid(scr, 0.9f);
             cgo.AddComponent<Orient>();
             return u;
         }
@@ -387,6 +396,13 @@ namespace Duello
                 if (Skin.Get("card") != null) { Skin.Set(b.GetComponent<Image>(), i == PackBtns.Length - 1 ? "card_gold" : "card"); Skin.Icon((RectTransform)b.transform, PackIcons[Mathf.Min(i, PackIcons.Length - 1)], 104, 18); }
                 var lab = b.GetComponentInChildren<Text>(); lab.supportRichText = true; lab.lineSpacing = 0.95f;
             }
+            PackTag = new Text[PackBtns.Length];
+            for (int i = 0; i < PackBtns.Length; i++)
+            {
+                var tg = Img("Tag", PackBtns[i].transform, new Color(0.9f, 0.2f, 0.25f, 1f), Round); tg.type = Image.Type.Sliced;
+                var tr = tg.rectTransform; tr.anchorMin = tr.anchorMax = new Vector2(1, 1); tr.pivot = new Vector2(1, 0.5f); tr.anchoredPosition = new Vector2(-14, 0); tr.sizeDelta = new Vector2(300, 34);
+                PackTag[i] = Txt("T", tg.transform, "", 18, Color.white); Stretch(PackTag[i].rectTransform, 8, 0, 8, 0); tg.gameObject.SetActive(false);
+            }
             RestoreBtn = Btn("SATIN ALIMLARI GERİ YÜKLE", Store, C, new Vector2(0, -470), new Vector2(860, 90), false, 26);
             StoreBack = Btn("GERİ", Store, C, new Vector2(0, -590), new Vector2(500, 120), true);
             StoreMsg = Txt("Msg", Store, "", 28, Accent); Place(StoreMsg.rectTransform, C, new Vector2(0, -700), new Vector2(860, 50));
@@ -494,6 +510,103 @@ namespace Duello
             Land(Banner, C, new Vector2(0, 240));
             Land(Toast, C, new Vector2(0, 140));
             Land(ScanHint, C, new Vector2(0, -330));
+
+            // --- kalkan efekti (tüm ekran, altıgen ağ) ve rakibin kalkanı ---
+            ShieldFx = Img("ShieldFx", Hud, new Color(0.35f, 0.85f, 1f, 0), HexScreen()); Stretch(ShieldFx.rectTransform); ShieldFx.transform.SetSiblingIndex(2);
+            FoeShield = Img("FoeShield", Hud, new Color(0.4f, 0.85f, 1f, 0), HexBubble()); Place(FoeShield.rectTransform, C, Vector2.zero, new Vector2(400, 400)); FoeShield.preserveAspect = true;
+            // --- hasarın geldiği yön: merkez etrafında kırmızı yay ---
+            for (int i = 0; i < Arcs.Length; i++) { Arcs[i] = Img("Arc" + i, Hud, new Color(1f, 0.12f, 0.08f, 0), ArcSprite()); Place(Arcs[i].rectTransform, C, Vector2.zero, new Vector2(620, 620)); }
+            // --- rakip adı ve can çubuğu (üstte) ---
+            EBar = Rect("EBar", Hud); Place(EBar, top, new Vector2(60, -64), new Vector2(560, 16));
+            var ebg = Img("bg", EBar, new Color(1, 1, 1, 0.22f)); Stretch(ebg.rectTransform);
+            ETrail = Img("trail", EBar, new Color(1f, 0.25f, 0.2f, 0.95f)); var trr = ETrail.rectTransform; trr.anchorMin = Vector2.zero; trr.anchorMax = Vector2.one; trr.offsetMin = trr.offsetMax = Vector2.zero;
+            EFill = Img("fill", EBar, new Color(1, 1, 1, 0.95f)); var efr = EFill.rectTransform; efr.anchorMin = Vector2.zero; efr.anchorMax = Vector2.one; efr.offsetMin = efr.offsetMax = Vector2.zero;
+            EName = Txt("EName", EBar, "", 34, Color.white, TextAnchor.MiddleRight, FontStyle.BoldAndItalic);
+            var enr = EName.rectTransform; enr.anchorMin = enr.anchorMax = new Vector2(0, 0.5f); enr.pivot = new Vector2(1, 0.5f); enr.anchoredPosition = new Vector2(-18, 0); enr.sizeDelta = new Vector2(360, 50);
+            EName.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.6f);
+            // --- şarjör: dilimli dikey çubuk (her mermi bir dilim) ---
+            AmmoSegs = Rect("AmmoSegs", Hud); Place(AmmoSegs, new Vector2(1, 0.5f), new Vector2(-48, 40), new Vector2(24, 300));
+            Land(AmmoSegs, new Vector2(1, 0.5f), new Vector2(-48, 50), new Vector2(24, 300));
+            // --- kalkan tuşu ---
+            ShieldBtn = RoundBtn("KALKAN", Hud, new Vector2(0, 0), new Vector2(300, 400), 120, out ShieldTxt);
+            Land(ShieldBtn, BL, new Vector2(400, 330));
+            ShieldBtn.GetComponent<Image>().color = new Color(0.35f, 0.85f, 1f, 0.25f);
+        }
+
+        // ---------- yordamsal dokular ----------
+        static Sprite s_Arc, s_HexS, s_HexB;
+        /// <summary>Üstte ~70 derecelik kırmızı yay (dışı keskin, içe doğru sönük).</summary>
+        static Sprite ArcSprite()
+        {
+            if (s_Arc) return s_Arc;
+            const int N = 256; var t = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "arc" };
+            var px = new Color32[N * N];
+            for (int y = 0; y < N; y++)
+            for (int x = 0; x < N; x++)
+            {
+                float dx = (x + 0.5f) / N * 2 - 1, dy = (y + 0.5f) / N * 2 - 1, r = Mathf.Sqrt(dx * dx + dy * dy);
+                float ang = Mathf.Abs(Mathf.Atan2(dx, dy)) * Mathf.Rad2Deg;
+                float a = Mathf.Clamp01((36f - ang) / 12f) * Mathf.Clamp01((r - 0.78f) / 0.1f) * Mathf.Clamp01((0.97f - r) / 0.025f);
+                a *= Mathf.Lerp(0.55f, 1f, Mathf.Clamp01((r - 0.78f) / 0.17f));
+                px[y * N + x] = new Color(1, 1, 1, a);
+            }
+            t.SetPixels32(px); t.Apply(false, true);
+            return s_Arc = Sprite.Create(t, new Rect(0, 0, N, N), new Vector2(0.5f, 0.5f), 100);
+        }
+
+        static float HexEdge(float x, float y, float size)
+        {
+            // altıgen ızgarada en yakın kenara uzaklık (0 = kenar)
+            float q = (Mathf.Sqrt(3f) / 3f * x - 1f / 3f * y) / size, rr = (2f / 3f * y) / size;
+            float cx = q, cz = rr, cy = -cx - cz;
+            float rx = Mathf.Round(cx), ry = Mathf.Round(cy), rz = Mathf.Round(cz);
+            float ddx = Mathf.Abs(rx - cx), ddy = Mathf.Abs(ry - cy), ddz = Mathf.Abs(rz - cz);
+            if (ddx > ddy && ddx > ddz) rx = -ry - rz; else if (ddy > ddz) ry = -rx - rz; else rz = -rx - ry;
+            float hx = size * Mathf.Sqrt(3f) * (rx + rz / 2f), hy = size * 1.5f * rz;
+            float px = Mathf.Abs(x - hx), py = Mathf.Abs(y - hy);
+            float d = Mathf.Max(px * 0.8660254f + py * 0.5f, py);   // altıgen "yarıçapı"
+            return size * 0.8660254f - d;
+        }
+        /// <summary>Ekranı saran altıgen kalkan ağı: kenarlarda ve altta yoğun, ortası boş.</summary>
+        static Sprite HexScreen()
+        {
+            if (s_HexS) return s_HexS;
+            const int W = 640, H = 360; var t = new Texture2D(W, H, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "hex screen" };
+            var px = new Color32[W * H];
+            for (int y = 0; y < H; y++)
+            for (int x = 0; x < W; x++)
+            {
+                float e = HexEdge(x, y, 22f);
+                float line = Mathf.Clamp01(1 - e / 1.6f), glow = Mathf.Clamp01(1 - e / 9f) * 0.25f;
+                float u = x / (float)W * 2 - 1, v = y / (float)H * 2 - 1;
+                float mask = Mathf.Clamp01((Mathf.Max(Mathf.Abs(u) * 1.0f, 0f) - 0.55f) / 0.4f);
+                mask = Mathf.Max(mask, Mathf.Clamp01((-v - 0.35f) / 0.5f));                 // alt bölge
+                mask = Mathf.Max(mask, Mathf.Clamp01((u * u + v * v - 0.75f) / 0.6f));
+                float a = (line * 0.9f + glow + 0.06f) * mask;
+                px[y * W + x] = new Color(1, 1, 1, Mathf.Clamp01(a));
+            }
+            t.SetPixels32(px); t.Apply(false, true);
+            return s_HexS = Sprite.Create(t, new Rect(0, 0, W, H), new Vector2(0.5f, 0.5f), 100);
+        }
+        /// <summary>Rakibin etrafında altıgen kalkan küresi.</summary>
+        static Sprite HexBubble()
+        {
+            if (s_HexB) return s_HexB;
+            const int N = 256; var t = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "hex bubble" };
+            var px = new Color32[N * N];
+            for (int y = 0; y < N; y++)
+            for (int x = 0; x < N; x++)
+            {
+                float dx = (x + 0.5f) / N * 2 - 1, dy = (y + 0.5f) / N * 2 - 1, r = Mathf.Sqrt(dx * dx + dy * dy);
+                if (r > 1) { px[y * N + x] = new Color32(0, 0, 0, 0); continue; }
+                float z = Mathf.Sqrt(1 - r * r);                          // küre üzerinde: kenarda ağ sıklaşır
+                float e = HexEdge(dx / (z + 0.35f) * 60f, dy / (z + 0.35f) * 60f, 9f);
+                float line = Mathf.Clamp01(1 - e / 1.2f) * 0.8f, rim = Mathf.Pow(r, 6) * 0.9f;
+                float a = Mathf.Clamp01(line * (0.35f + 0.65f * r) + rim + 0.08f) * Mathf.Clamp01((1 - r) / 0.03f);
+                px[y * N + x] = new Color(1, 1, 1, a);
+            }
+            t.SetPixels32(px); t.Apply(false, true);
+            return s_HexB = Sprite.Create(t, new Rect(0, 0, N, N), new Vector2(0.5f, 0.5f), 100);
         }
 
         void BuildPause(RectTransform root)
@@ -556,6 +669,11 @@ namespace Duello
             BundleCoin = Txt("Coin", Bundle, "+300", 52, Color.white, TextAnchor.MiddleLeft, FontStyle.BoldAndItalic); CoinBadge(BundleCoin);
             Place(BundleCoin.rectTransform, C, new Vector2(800, -252), new Vector2(260, 80));
             BundleBuy = Btn("SATIN AL", Bundle, C, new Vector2(0, -420), new Vector2(1600, 118), true, 44);
+            BundlePrev = Btn("<", Bundle, C, new Vector2(-860, 90), new Vector2(90, 150), false, 60);
+            BundleNext = Btn(">", Bundle, C, new Vector2(860, 90), new Vector2(90, 150), false, 60);
+            for (int i = 0; i < 2; i++) { BundleDots[i] = Img("Dot" + i, Bundle, Color.white, Circle); Place(BundleDots[i].rectTransform, C, new Vector2(-14 + i * 28, -130), new Vector2(14, 14)); }
+            BundleTry = Btn("AR'DA DENE", Bundle, C, new Vector2(700, -105), new Vector2(300, 72), false, 28);
+            Skin.Icon((RectTransform)BundleTry.transform, "ic_target", 40, 18);
             if (Skin.Get("btn_blue") != null) Skin.Set(BundleBuy, "btn_blue", Color.white);
             Bundle.gameObject.SetActive(false);
         }
@@ -579,6 +697,80 @@ namespace Duello
             }
             t.SetPixels32(px); t.Apply(false, true);
             return s_Gold = Sprite.Create(t, new Rect(0, 0, W, H), new Vector2(0.5f, 0.5f), 100);
+        }
+
+        // ---------- SIRALAMA ----------
+        void BuildBoard(RectTransform root)
+        {
+            Board = Rect("Board", root); Stretch(Board);
+            var bg = Img("bg", Board, new Color(0.03f, 0.05f, 0.1f, 1f)); Stretch(bg.rectTransform); bg.raycastTarget = true;
+            var glow = Img("glow", Board, new Color(0.15f, 0.3f, 0.75f, 0.35f)); var gr = glow.rectTransform; gr.anchorMin = new Vector2(0, 0.55f); gr.anchorMax = Vector2.one; gr.offsetMin = gr.offsetMax = Vector2.zero;
+            var C = new Vector2(0.5f, 0.5f);
+            var t = Txt("T", Board, "SIRALAMA", 60, Accent, TextAnchor.MiddleLeft, FontStyle.BoldAndItalic); Place(t.rectTransform, C, new Vector2(-500, 360), new Vector2(700, 80));
+            BoardTotal = Txt("Total", Board, "", 26, Dim, TextAnchor.MiddleRight); Place(BoardTotal.rectTransform, C, new Vector2(520, 360), new Vector2(560, 50));
+            var panel = Img("panel", Board, Color.white, Skin.Get("panel")); panel.type = Image.Type.Sliced; Place(panel.rectTransform, C, new Vector2(0, -10), new Vector2(1500, 680));
+            if (panel.sprite == null) panel.color = new Color(0, 0, 0, 0.4f);
+            float[] cx = { -640, -330, 140, 360, 600 }; float[] cw = { 110, 520, 200, 220, 220 };
+            string[] hd = { "#", "OYUNCU", "SEVİYE", "GALİBİYET", "XP" };
+            TextAnchor[] al = { TextAnchor.MiddleCenter, TextAnchor.MiddleLeft, TextAnchor.MiddleCenter, TextAnchor.MiddleCenter, TextAnchor.MiddleRight };
+            for (int c = 0; c < 5; c++) { var h = Txt("H" + c, Board, hd[c], 24, Dim, al[c]); Place(h.rectTransform, C, new Vector2(cx[c], 285), new Vector2(cw[c], 40)); }
+            for (int i = 0; i < 11; i++)
+            {
+                float y = i < 10 ? 235 - i * 50 : -300;
+                var rb = Img("Row" + i, Board, i % 2 == 0 ? new Color(1, 1, 1, 0.045f) : new Color(1, 1, 1, 0)); Place(rb.rectTransform, C, new Vector2(0, y), new Vector2(1420, 46)); BoardRowBg[i] = rb;
+                int fs = i < 10 ? 28 : 30;
+                BoardRank[i] = Txt("R", Board, "", fs, Color.white, al[0]); Place(BoardRank[i].rectTransform, C, new Vector2(cx[0], y), new Vector2(cw[0], 46));
+                BoardName[i] = Txt("N", Board, "", fs, Color.white, al[1]); Place(BoardName[i].rectTransform, C, new Vector2(cx[1], y), new Vector2(cw[1], 46));
+                BoardLvl[i] = Txt("L", Board, "", fs, Color.white, al[2]); Place(BoardLvl[i].rectTransform, C, new Vector2(cx[2], y), new Vector2(cw[2], 46));
+                BoardWins[i] = Txt("W", Board, "", fs, Color.white, al[3]); Place(BoardWins[i].rectTransform, C, new Vector2(cx[3], y), new Vector2(cw[3], 46));
+                BoardXp[i] = Txt("X", Board, "", fs, Accent, al[4]); Place(BoardXp[i].rectTransform, C, new Vector2(cx[4], y), new Vector2(cw[4], 46));
+            }
+            var sep = Img("sep", Board, new Color(1f, 0.83f, 0.25f, 0.6f)); Place(sep.rectTransform, C, new Vector2(0, -262), new Vector2(1420, 2));
+            BoardMsg = Txt("Msg", Board, "", 30, Dim); Place(BoardMsg.rectTransform, C, new Vector2(0, 0), new Vector2(1200, 60));
+            BoardBack = Btn("GERİ", Board, C, new Vector2(0, -425), new Vector2(420, 100), true);
+            Board.gameObject.SetActive(false);
+        }
+
+        // ---------- ÜST MENÜ ÇUBUĞU: ANA SAYFA / CEPHANELİK / SIRALAMA / MAĞAZA + günlük hediye ----------
+        void BuildNav(RectTransform root)
+        {
+            Nav = Rect("Nav", root); Stretch(Nav);
+            var TL = new Vector2(0, 1);
+            string[] tabs = { "ANA SAYFA", "CEPHANELİK", "SIRALAMA", "MAĞAZA" }; float[] w = { 200, 230, 210, 180 };
+            float x = 60;
+            for (int i = 0; i < 4; i++)
+            {
+                var b = Btn(tabs[i], Nav, TL, new Vector2(x + w[i] / 2, -58), new Vector2(w[i], 70), false, 30); NavTabs[i] = b;
+                b.GetComponent<Image>().color = new Color(1, 1, 1, 0); b.GetComponent<Image>().sprite = null;
+                var lab = b.GetComponentInChildren<Text>(); lab.fontStyle = FontStyle.BoldAndItalic; lab.color = Dim;
+                x += w[i] + 14;
+            }
+            NavLine = Img("Line", Nav, new Color(0.35f, 0.8f, 1f, 1f)); Place(NavLine.rectTransform, TL, new Vector2(160, -96), new Vector2(160, 5));
+            var hair = Img("Hair", Nav, new Color(1, 1, 1, 0.12f)); Place(hair.rectTransform, TL, new Vector2(500, -99), new Vector2(880, 2));
+            // günlük hediye (sağ üstte, altının solunda)
+            GiftBtn = Btn("", Nav, new Vector2(1, 1), new Vector2(-470, -70), new Vector2(96, 90), false, 20);
+            Skin.Icon((RectTransform)GiftBtn.transform, "ic_chest", 64, 0, false);
+            var gi = GiftBtn.transform.Find("Icon") as RectTransform; if (gi) { gi.anchorMin = gi.anchorMax = new Vector2(0.5f, 0.5f); gi.pivot = new Vector2(0.5f, 0.5f); gi.anchoredPosition = Vector2.zero; }
+            GiftBadge = Img("Badge", GiftBtn.transform, new Color(0.2f, 0.72f, 0.38f, 1f), Round); GiftBadge.type = Image.Type.Sliced;
+            var gbr = GiftBadge.rectTransform; gbr.anchorMin = gbr.anchorMax = new Vector2(0.5f, 1); gbr.pivot = new Vector2(0.5f, 0.5f); gbr.anchoredPosition = new Vector2(0, 2); gbr.sizeDelta = new Vector2(118, 30);
+            var gbt = Txt("T", GiftBadge.transform, "ÜCRETSİZ", 18, Color.white); Stretch(gbt.rectTransform);
+            NavMsg = Txt("NavMsg", Nav, "", 34, Accent); Place(NavMsg.rectTransform, new Vector2(0.5f, 1), new Vector2(0, -150), new Vector2(1100, 56));
+            NavMsg.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.7f);
+            // sekmelerin yerine geçtiği eski tuşlar ve ekran başlıkları
+            if (ShopBtn) ShopBtn.gameObject.SetActive(false);
+            if (StoreBtn) StoreBtn.gameObject.SetActive(false);
+            var gd = GoldTxt.GetComponent<Dual>(); if (gd) { gd.LA = new Vector2(1, 1); gd.LPos = new Vector2(-255, -70); }
+            GoldTxt.alignment = TextAnchor.MiddleRight;
+            foreach (var scr in new[] { Store, Shop }) { var tt = scr.Find("T"); if (tt) tt.gameObject.SetActive(false); }
+            Nav.gameObject.SetActive(false);
+        }
+
+        public void SetTab(int i)
+        {
+            for (int k = 0; k < 4; k++) NavTabs[k].GetComponentInChildren<Text>().color = k == i ? Color.white : Dim;
+            var r = (RectTransform)NavTabs[i].transform; var lr = NavLine.rectTransform;
+            lr.anchoredPosition = new Vector2(r.anchoredPosition.x, -96); lr.sizeDelta = new Vector2(r.sizeDelta.x - 30, 5);
+            var d = lr.GetComponent<Dual>(); if (d) { d.PPos = d.LPos = lr.anchoredPosition; d.PSize = d.LSize = lr.sizeDelta; }
         }
 
         void BuildAccount(RectTransform root)
@@ -676,7 +868,9 @@ namespace Duello
 
         public void ShowOnly(RectTransform s)
         {
-            foreach (var x in new[] { Menu, Lobby, Pause, End, Settings, Shop, Store, AccountScr, Bundle }) x.gameObject.SetActive(x == s);
+            foreach (var x in new[] { Menu, Lobby, Pause, End, Settings, Shop, Store, AccountScr, Bundle, Board }) x.gameObject.SetActive(x == s);
+            int tab = s == Menu ? 0 : s == Shop ? 1 : s == Board ? 2 : s == Store ? 3 : -1;
+            if (Nav) { Nav.gameObject.SetActive(tab >= 0); if (tab >= 0) SetTab(tab); }
         }
     }
 

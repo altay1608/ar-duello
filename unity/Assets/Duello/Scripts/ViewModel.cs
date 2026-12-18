@@ -300,6 +300,8 @@ namespace Duello
         }
 
         public void ApplySkins() { foreach (var kv in m_Rigs) Economy.Apply(kv.Value.Root, kv.Key); }
+        /// <summary>Deneme: belli silaha belli kaplamayı geçici uygula.</summary>
+        public void ApplySkin(string key, string skin) { if (m_Rigs.TryGetValue(key, out var r)) Economy.Apply(r.Root, key, skin); }
 
         void OnDestroy() { foreach (var r in m_Rigs.Values) if (r.Graph.IsValid()) r.Graph.Destroy(); }
     }
