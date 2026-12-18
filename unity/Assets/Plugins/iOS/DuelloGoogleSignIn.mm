@@ -1,5 +1,6 @@
 // iPhone'da "Google ile Giriş": Google'ın kendi GoogleSignIn SDK'sı (CocoaPods, Codemagic'te kurulur).
 // Kimlik jetonunun kitlesi (aud) Web istemcisidir; Unity Authentication'daki Google sağlayıcısı onu bekler.
+// (Unity Objective-C istisnalarını kapalı derler: @try kullanılmaz.)
 // Sonuç C# tarafında Tick içinde yoklanır (Android'deki Credential Manager akışıyla aynı düzen).
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
@@ -27,7 +28,7 @@ void _DuelloGoogle_SignIn(const char* iosClientId, const char* webClientId)
     NSString* web = [NSString stringWithUTF8String:webClientId];
     s_state = 1; s_token = nil; s_error = nil;
     dispatch_async(dispatch_get_main_queue(), ^{
-        @try {
+        {
             GIDSignIn.sharedInstance.configuration = [[GIDConfiguration alloc] initWithClientID:ios serverClientID:web];
             UIViewController* vc = UnityGetGLViewController();
             if (!vc) { s_error = @"ekran yok"; s_state = 2; return; }
@@ -41,8 +42,6 @@ void _DuelloGoogle_SignIn(const char* iosClientId, const char* webClientId)
                 }
                 s_state = 2;
             }];
-        } @catch (NSException* e) {
-            s_error = e.reason ?: e.name; s_state = 2;
         }
     });
 }
