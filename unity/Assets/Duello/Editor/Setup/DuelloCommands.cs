@@ -47,6 +47,8 @@ namespace Duello.EditorTools
                     case "play": EditorApplication.EnterPlaymode(); break;
                     case "stop": EditorApplication.ExitPlaymode(); break;
                     case "refresh": AssetDatabase.Refresh(); break;
+                    case "link": Link(); break;
+                    case "cloud": Out($"bulut: proje={CloudProjectSettings.projectId} ad={CloudProjectSettings.projectName} org={CloudProjectSettings.organizationKey} kullanıcı={CloudProjectSettings.userName}"); break;
                     case "reimport": DuelloSetup.ReimportModels(); break;
                     case "retex": AssetDatabase.ImportAsset("Assets/Resources/Models3D", ImportAssetOptions.ImportRecursive | ImportAssetOptions.ForceUpdate); break;
                     case "reui": AssetDatabase.ImportAsset("Assets/Resources/UI", ImportAssetOptions.ImportRecursive | ImportAssetOptions.ForceUpdate); break;
@@ -63,6 +65,22 @@ namespace Duello.EditorTools
                 Out($"bitti: {cmd}");
             }
             catch (Exception e) { Out($"hata: {cmd}: {e}"); Debug.LogException(e); }
+        }
+
+        // projeyi Unity Cloud projesine bağla (Services penceresindeki "Link" ile aynı iç çağrı)
+        const string CloudProject = "ccfcc6b6-2cd2-4971-9f80-df18b0e63736", CloudOrg = "18968572156287", CloudName = "Duello";
+        static void Link()
+        {
+            var t = typeof(Editor).Assembly.GetType("UnityEditor.Connect.UnityConnect");
+            var inst = t.GetProperty("instance", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static).GetValue(null);
+            var names = new System.Collections.Generic.List<string>();
+            foreach (var m in t.GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance))
+                if (m.Name.Contains("Bind") || m.Name.Contains("Link")) names.Add(m.Name + "(" + m.GetParameters().Length + ")");
+            Out("bağlama yöntemleri: " + string.Join(", ", names));
+            var bind = t.GetMethod("BindProject", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            bind.Invoke(inst, new object[] { CloudProject, CloudName, CloudOrg });
+            AssetDatabase.SaveAssets();
+            Out($"bağlandı: proje={CloudProjectSettings.projectId} org={CloudProjectSettings.organizationKey}");
         }
 
         static void Out(string s) => File.AppendAllText(OutFile, $"[{DateTime.Now:HH:mm:ss}] {s}\n");
