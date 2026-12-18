@@ -126,6 +126,50 @@ namespace Duello
 /// <summary>Google Cloud "Duello Giris" projesindeki Web OAuth istemcisi (Unity'deki Google sağlayıcısıyla aynı).</summary>
         const string GoogleWebClientId = "1059099025708-rpbe5bb1m0d0ajkiq4b0rcarqgupjrap.apps.googleusercontent.com";
 
+/// <summary>Aynı projedeki iOS OAuth istemcisi (com.yalduz.duello); URL şeması bunun tersidir.</summary>
+        public const string GoogleIosClientId = "1059099025708-i98hh196mlmss7o8djr3er15kkhma09c.apps.googleusercontent.com";
+
+        /// <summary>iPhone'da Google düğmesi var mı (Android'de ana düğme zaten Google).</summary>
+        public static bool GoogleButton =>
+#if UNITY_IOS && !UNITY_EDITOR
+            true;
+#else
+            false;
+#endif
+
+        /// <summary>iPhone: Google'ın kendi giriş penceresini açar (Unity sayfası yok).</summary>
+        public static void SignInGoogle()
+        {
+            if (Busy) return;
+#if UNITY_IOS && !UNITY_EDITOR
+            Busy = true; Message = ""; Raise();
+            try { _DuelloGoogle_SignIn(GoogleIosClientId, GoogleWebClientId); }
+            catch (Exception e) { Fail("Google girişi açılamadı.", e.Message); }
+#elif UNITY_ANDROID && !UNITY_EDITOR
+            SignInNative();
+#else
+            SignIn();
+#endif
+        }
+
+#if UNITY_IOS && !UNITY_EDITOR
+        [System.Runtime.InteropServices.DllImport("__Internal")] static extern void _DuelloGoogle_SignIn(string ios, string web);
+        [System.Runtime.InteropServices.DllImport("__Internal")] static extern int _DuelloGoogle_State();
+        [System.Runtime.InteropServices.DllImport("__Internal")] static extern string _DuelloGoogle_Token();
+        [System.Runtime.InteropServices.DllImport("__Internal")] static extern string _DuelloGoogle_Error();
+        [System.Runtime.InteropServices.DllImport("__Internal")] static extern void _DuelloGoogle_Reset();
+        [System.Runtime.InteropServices.DllImport("__Internal")] static extern void _DuelloGoogle_SignOut();
+
+        static void IosGoogleTick()
+        {
+            if (_DuelloGoogle_State() != 2) return;
+            var tok = _DuelloGoogle_Token(); var err = _DuelloGoogle_Error();
+            _DuelloGoogle_Reset();
+            if (!string.IsNullOrEmpty(tok)) Complete(a => a.LinkWithGoogleAsync(tok), a => a.SignInWithGoogleAsync(tok));
+            else Fail(err == "Cancel" ? "Google girişi iptal edildi." : "Google girişi tamamlanmadı.", err);
+        }
+#endif
+
 #if UNITY_ANDROID && !UNITY_EDITOR
         // Java tarafı cevabı kendi iş parçacığında verir; ana döngüde (Tick) işlenir.
         static volatile bool s_GDone; static string s_GToken, s_GErr;
@@ -223,6 +267,9 @@ namespace Duello
             try { await Push(); } catch { }
             AuthenticationService.Instance.SignOut(true);
             PlayerAccountService.Instance.SignOut();
+#if UNITY_IOS && !UNITY_EDITOR
+            try { _DuelloGoogle_SignOut(); } catch { }
+#endif
             Linked = false; Message = "Çıkış yapıldı. Bu cihazdaki ilerleme duruyor.";
             try { await AuthenticationService.Instance.SignInAnonymouslyAsync(); } catch (Exception e) { Debug.LogWarning("[Duello] Hesap: " + e.Message); }
             Raise();
@@ -257,6 +304,7 @@ namespace Duello
         {
 #if UNITY_IOS && !UNITY_EDITOR
             s_Apple?.Update();
+            IosGoogleTick();
 #elif UNITY_ANDROID && !UNITY_EDITOR
             GoogleTick();
 #endif

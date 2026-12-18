@@ -246,6 +246,40 @@ namespace Duello.EditorTools
 #endif
         }
 
+        // iPhone "Google ile Giriş": iOS istemcisinin ters kimliği URL şeması olarak + GoogleSignIn için Podfile.
+        // Codemagic "pod install" çalıştırıp çalışma alanından (xcworkspace) derler.
+        static void AddGoogleSignIn(string path)
+        {
+            var id = global::Duello.Account.GoogleIosClientId;
+            var scheme = "com.googleusercontent.apps." + id.Replace(".apps.googleusercontent.com", "");
+            var file = Path.Combine(path, "Info.plist");
+            var txt = File.ReadAllText(file);
+            if (!txt.Contains("<string>" + scheme + "</string>"))
+            {
+                var dict = "\n\t\t<dict>\n\t\t\t<key>CFBundleTypeRole</key>\n\t\t\t<string>Editor</string>\n\t\t\t<key>CFBundleURLName</key>\n\t\t\t<string>google</string>\n\t\t\t<key>CFBundleURLSchemes</key>\n\t\t\t<array>\n\t\t\t\t<string>" + scheme + "</string>\n\t\t\t</array>\n\t\t</dict>";
+                if (txt.Contains("<key>CFBundleURLTypes</key>"))
+                {
+                    var i = txt.IndexOf("<key>CFBundleURLTypes</key>"); var a = txt.IndexOf("<array>", i) + "<array>".Length;
+                    txt = txt.Insert(a, dict);
+                }
+                else txt = txt.Insert(txt.LastIndexOf("</dict>"), "\t<key>CFBundleURLTypes</key>\n\t<array>" + dict + "\n\t</array>\n");
+                File.WriteAllText(file, txt);
+            }
+            File.WriteAllText(Path.Combine(path, "Podfile"),
+                "source 'https://cdn.cocoapods.org/'\n" +
+                "platform :ios, '15.0'\n" +
+                "use_frameworks! :linkage => :static\n\n" +
+                "target 'UnityFramework' do\n  pod 'GoogleSignIn', '>= 8.0'\nend\n\n" +
+                "target 'Unity-iPhone' do\nend\n\n" +
+                "post_install do |installer|\n" +
+                "  installer.pods_project.targets.each do |t|\n" +
+                "    t.build_configurations.each do |c|\n" +
+                "      c.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'\n" +
+                "      c.build_settings['CODE_SIGNING_ALLOWED'] = 'NO' if t.respond_to?(:product_type) && t.product_type == 'com.apple.product-type.bundle'\n" +
+                "    end\n  end\nend\n");
+            Debug.Log("[Duello] iOS: Google ile Giriş (URL şeması " + scheme + " + Podfile) eklendi");
+        }
+
         static void Build(BuildTarget target, string path, bool aab)
         {
             if (EditorUserBuildSettings.activeBuildTarget != target)
@@ -255,7 +289,7 @@ namespace Duello.EditorTools
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
             var opts = new BuildPlayerOptions { scenes = new[] { Scene }, locationPathName = path, target = target, options = BuildOptions.None };
             var r = BuildPipeline.BuildPlayer(opts);
-            if (target == BuildTarget.iOS && r.summary.result == BuildResult.Succeeded) { PatchIosPlist(path); AddAppleSignIn(path); }
+            if (target == BuildTarget.iOS && r.summary.result == BuildResult.Succeeded) { PatchIosPlist(path); AddAppleSignIn(path); AddGoogleSignIn(path); }
             var msg = $"[Duello] Derleme {target}: {r.summary.result} · {r.summary.totalSize / 1048576f:F1} MB · {r.summary.totalErrors} hata · {path}";
             if (r.summary.result == BuildResult.Succeeded) Debug.Log(msg); else Debug.LogError(msg);
             if (Application.isBatchMode) EditorApplication.Exit(r.summary.result == BuildResult.Succeeded ? 0 : 1);

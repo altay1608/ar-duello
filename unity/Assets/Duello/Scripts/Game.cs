@@ -151,7 +151,7 @@ namespace Duello
             u.AccBtn.onClick.AddListener(() => { m_AccFrom = u.Settings.gameObject.activeSelf ? u.Settings : u.Menu; m_DelArm = -10; u.ShowOnly(u.AccountScr); RenderAccount(); });
             u.AccBack.onClick.AddListener(() => { u.ShowOnly(m_AccFrom ? m_AccFrom : u.Menu); RenderProfile(); RenderGold(); });
             u.AccSignIn.onClick.AddListener(() => { if (Account.Linked) Account.SignOut(); else Account.SignInNative(); });
-            u.AccOther.onClick.AddListener(Account.SignIn);
+            u.AccOther.onClick.AddListener(() => { if (Account.GoogleButton) Account.SignInGoogle(); else Account.SignIn(); });
             u.AccPortal.onClick.AddListener(Account.OpenPortal);
             u.AccDelete.onClick.AddListener(() =>
             {
@@ -391,7 +391,8 @@ namespace Duello
             }
             u.AccMsg.text = Account.Message;
             u.AccSignIn.GetComponentInChildren<Text>().text = Account.Linked ? "ÇIKIŞ YAP" : Account.NativeAvailable ? Account.NativeLabel : "GOOGLE / APPLE İLE GİRİŞ";
-            u.AccOther.gameObject.SetActive(!Account.Linked && Account.NativeAvailable);
+            u.AccOther.gameObject.SetActive(!Account.Linked && (Account.NativeAvailable || Account.GoogleButton));
+            u.AccOther.GetComponentInChildren<Text>().text = Account.GoogleButton ? "GOOGLE İLE GİRİŞ YAP" : "DİĞER SEÇENEKLER (GOOGLE / E-POSTA)";
             u.AccOther.interactable = Account.Ready && !Account.Busy;
             Skin.Set(u.AccSignIn, Account.Linked ? "btn_dark" : "btn_gold", Account.Linked ? Color.white : Ui.DarkInk);
             u.AccSignIn.interactable = Account.Ready && !Account.Busy;
