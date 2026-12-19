@@ -62,6 +62,9 @@ namespace Duello.EditorTools
                     case "landscape": DuelloGameView.Landscape(); break;
                     case "scene": UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/Duello/Main.unity"); break;
                     case "shot": ScreenCapture.CaptureScreenshot(Path.GetFullPath("Cmd/shot.png")); break;
+                    case var sa when sa.StartsWith("shotas "): ScreenCapture.CaptureScreenshot(Path.GetFullPath("Cmd/" + sa.Substring(7).Trim() + ".png")); break;
+                    case "iphone": DuelloGameView.Set(2556, 1179, "Duello iPhone yatay"); break;
+                    case "ipad": DuelloGameView.Set(2732, 2048, "Duello iPad yatay"); break;
                     default:
                         // oyun içi test komutları: "dbg shop 2", "dbg range sniper" ...
                         if (cmd.StartsWith("pkg ")) { s_Pkg = UnityEditor.PackageManager.Client.Add(cmd.Substring(4).Trim()); EditorApplication.update += WatchPkg; break; }
