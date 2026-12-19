@@ -33,7 +33,7 @@ namespace Duello
         public void Showcase()
         {
             var t = m_Ar.Cam.transform; var fwd = m_Ar.Flat(t.forward);
-            var spots = new[] { new Vector3(-0.55f, 0.35f, 2.4f), new Vector3(0.75f, 0.6f, 3.4f), new Vector3(-1.5f, 0.85f, 4.6f), new Vector3(1.9f, 0.25f, 5.2f) };
+            var spots = new[] { new Vector3(-0.32f, 0.12f, 1.25f), new Vector3(0.55f, 0.32f, 2.0f), new Vector3(-1.05f, 0.5f, 2.8f), new Vector3(1.35f, 0.05f, 3.2f) };
             var rot = Quaternion.LookRotation(fwd);
             for (int i = 0; i < List.Count; i++)
             {

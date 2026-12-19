@@ -577,6 +577,8 @@ namespace Duello
             else if (a[0] == "stage") UnityEngine.Debug.Log("[Duello] sahne " + m_Stage.DebugInfo());
             else if (a[0] == "chroma") Chroma(a.Length < 2 || a[1] == "1");
             else if (a[0] == "dpose") m_Drones.Showcase();
+            else if (a[0] == "rlist") { var sb = new System.Text.StringBuilder(); foreach (var r in FindObjectsByType<Renderer>(FindObjectsSortMode.None)) if (r.enabled && r.gameObject.activeInHierarchy && (m_Ar.Cam.cullingMask & (1 << r.gameObject.layer)) != 0 && r.bounds.size.magnitude > 1.5f) sb.Append($"{r.name}<{(r.transform.parent ? r.transform.parent.name : "-")}> L{r.gameObject.layer} {r.bounds.size} sc={r.gameObject.scene.name}\n"); UnityEngine.Debug.Log("[Duello] rlist\n" + sb); }
+            else if (a[0] == "hide" && a.Length > 1) { foreach (var r in FindObjectsByType<Renderer>(FindObjectsSortMode.None)) if (r.name == a[1] || (r.transform.parent && r.transform.parent.name == a[1])) r.enabled = false; }
             else if (a[0] == "bg" && a.Length > 1 && ColorUtility.TryParseHtmlString("#" + a[1], out var bgc)) m_Ar.Cam.backgroundColor = bgc;
             else if (a[0] == "freeze") Time.timeScale = a.Length > 1 && a[1] == "0" ? 1f : 0f;
             else if (a[0] == "fire") { m_Firing = true; TryFire(); Invoke(nameof(StopFire), 0.12f); }
@@ -586,8 +588,10 @@ namespace Duello
         void StopFire() => m_Firing = false;
 
         /// <summary>Mağaza görseli için: kamera görüntüsü yerine düz yeşil (sonradan gerçek oda fotoğrafıyla birleştirilir).</summary>
+        bool m_Chroma;
         void Chroma(bool on)
         {
+            m_Chroma = on;
             var cam = m_Ar.Cam;
             if (m_Ar.Background) m_Ar.Background.enabled = !on;
             cam.clearFlags = CameraClearFlags.SolidColor;
@@ -834,7 +838,7 @@ namespace Duello
             bool noFeed = m_Ar.Frames == 0 && Time.unscaledTime - m_EnterT > 3f;
             if (noFeed) u.ScanHint.text = $"Kamera görüntüsü gelmiyor · AR: {UnityEngine.XR.ARFoundation.ARSession.state} · {UnityEngine.XR.ARFoundation.ARSession.notTrackingReason}" + (s_LastErr.Length > 0 ? "\n" + s_LastErr : "");
             else if (u.ScanHint.text.StartsWith("Kamera")) u.ScanHint.text = "Telefonu yavaşça gezdir, zemini tarıyorum…";
-            u.ScanHint.gameObject.SetActive(noFeed || ((m_Mode == Mode.Range || m_Crate) && !m_Ar.HasFloor));
+            u.ScanHint.gameObject.SetActive(!m_Chroma && (noFeed || ((m_Mode == Mode.Range || m_Crate) && !m_Ar.HasFloor)));
             // nişangâh: dağılma kadar açılır
             var spread = SpreadPx() / Mathf.Max(1, Screen.height) * 1920f;
             for (int i = 0; i < 4; i++)
