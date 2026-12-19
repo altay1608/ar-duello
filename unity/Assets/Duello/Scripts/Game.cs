@@ -604,7 +604,7 @@ namespace Duello
                 foreach (var r in pl.GetComponentsInChildren<Renderer>(true)) r.enabled = !on;
             var pm = FindFirstObjectByType<UnityEngine.XR.ARFoundation.ARPlaneManager>(); if (pm) pm.enabled = !on;
             foreach (var r in FindObjectsByType<Renderer>(FindObjectsSortMode.None)) if (r.name.StartsWith("Shadow Catcher")) r.enabled = !on;
-            UnityEngine.Debug.Log("[Duello] chroma " + on + " mask " + cam.cullingMask);
+            UnityEngine.Debug.Log("[Duello] chroma3 " + on + " mask " + cam.cullingMask);
         }
 
         void SwapWeapon()

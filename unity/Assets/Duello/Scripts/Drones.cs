@@ -34,14 +34,14 @@ namespace Duello
         {
             var t = m_Ar.Cam.transform; var fwd = m_Ar.Flat(t.forward);
             var spots = new[] { new Vector3(-0.32f, 0.12f, 1.25f), new Vector3(0.55f, 0.32f, 2.0f), new Vector3(-1.05f, 0.5f, 2.8f), new Vector3(1.35f, 0.05f, 3.2f) };
-            var rot = Quaternion.LookRotation(fwd);
+            var rot = t.rotation;
             for (int i = 0; i < List.Count; i++)
             {
                 var d = List[i]; if (!d.Go) continue;
                 if (i >= spots.Length) { d.Go.SetActive(false); continue; }
                 var p = t.position + rot * spots[i];
                 d.Go.transform.position = p; d.Target = p; d.NextMove = d.NextShot = Time.time + 9999f;
-                d.Go.transform.rotation = Quaternion.LookRotation(m_Ar.Flat(t.position - p));
+                d.Go.transform.rotation = Quaternion.LookRotation(m_Ar.Flat(t.position - p)); d.Go.SetActive(true);
             }
         }
 
