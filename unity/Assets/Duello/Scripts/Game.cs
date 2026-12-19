@@ -577,6 +577,8 @@ namespace Duello
             else if (a[0] == "stage") UnityEngine.Debug.Log("[Duello] sahne " + m_Stage.DebugInfo());
             else if (a[0] == "chroma") Chroma(a.Length < 2 || a[1] == "1");
             else if (a[0] == "dpose") m_Drones.Showcase();
+            else if (a[0] == "bg" && a.Length > 1 && ColorUtility.TryParseHtmlString("#" + a[1], out var bgc)) m_Ar.Cam.backgroundColor = bgc;
+            else if (a[0] == "freeze") Time.timeScale = a.Length > 1 && a[1] == "0" ? 1f : 0f;
             else if (a[0] == "fire") { m_Firing = true; TryFire(); Invoke(nameof(StopFire), 0.12f); }
             else if (a[0] == "bundle") { OpenStore(false); OpenBundle(a.Length > 1 ? int.Parse(a[1]) : 1); if (a.Length > 2) { m_BundleSel = int.Parse(a[2]); RenderBundle(); } }
         }
