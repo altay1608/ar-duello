@@ -579,7 +579,7 @@ namespace Duello
             else if (a[0] == "dpose") m_Drones.Showcase();
             else if (a[0] == "rlist") { var sb = new System.Text.StringBuilder(); foreach (var r in FindObjectsByType<Renderer>(FindObjectsSortMode.None)) if (r.enabled && r.gameObject.activeInHierarchy && (m_Ar.Cam.cullingMask & (1 << r.gameObject.layer)) != 0 && (r.bounds.size.magnitude > 1.5f || Vector3.Distance(r.bounds.center, m_Ar.Cam.transform.position) < 3f)) sb.Append($"{r.name}<{(r.transform.parent ? r.transform.parent.name : "-")}> L{r.gameObject.layer} {r.bounds.size} sc={r.gameObject.scene.name}\n"); UnityEngine.Debug.Log("[Duello] rlist\n" + sb); }
             else if (a[0] == "vlist") { var sb = new System.Text.StringBuilder(); foreach (var r in FindObjectsByType<Renderer>(FindObjectsSortMode.None)) if (r.enabled && r.gameObject.activeInHierarchy && r.gameObject.layer == ArRig.ViewLayer) sb.Append($"{r.name}<{(r.transform.parent ? r.transform.parent.name : "-")}> {r.GetType().Name} {r.bounds.size} mat={(r.sharedMaterial ? r.sharedMaterial.name : "-")}\n"); UnityEngine.Debug.Log("[Duello] vlist\n" + sb); }
-            else if (a[0] == "hide" && a.Length > 1) { foreach (var r in FindObjectsByType<Renderer>(FindObjectsSortMode.None)) if (r.name.StartsWith(a[1]) || (r.transform.parent && r.transform.parent.name.StartsWith(a[1]))) r.enabled = false; }
+            else if (a[0] == "hide" && a.Length > 1) { foreach (var r in FindObjectsByType<Renderer>(FindObjectsSortMode.None)) if (r.name.StartsWith(a[1], System.StringComparison.OrdinalIgnoreCase) || (r.transform.parent && r.transform.parent.name.StartsWith(a[1], System.StringComparison.OrdinalIgnoreCase))) r.enabled = false; }
             else if (a[0] == "bg" && a.Length > 1 && ColorUtility.TryParseHtmlString("#" + a[1], out var bgc)) m_Ar.Cam.backgroundColor = bgc;
             else if (a[0] == "freeze") Time.timeScale = a.Length > 1 && a[1] == "0" ? 1f : 0f;
             else if (a[0] == "fire") { m_Firing = true; TryFire(); Invoke(nameof(StopFire), 0.12f); }
@@ -604,7 +604,7 @@ namespace Duello
             foreach (var pl in FindObjectsByType<UnityEngine.XR.ARFoundation.ARPlane>(FindObjectsSortMode.None))
                 foreach (var r in pl.GetComponentsInChildren<Renderer>(true)) r.enabled = !on;
             var pm = FindFirstObjectByType<UnityEngine.XR.ARFoundation.ARPlaneManager>(); if (pm) pm.enabled = !on;
-            foreach (var r in FindObjectsByType<Renderer>(FindObjectsSortMode.None)) if (r.name.StartsWith("Shadow Catcher")) r.enabled = !on;
+            foreach (var r in FindObjectsByType<Renderer>(FindObjectsSortMode.None)) if (r.name.StartsWith("Shadow Catcher") || (r.sharedMaterial && r.sharedMaterial.name.StartsWith("Simulation"))) r.enabled = !on;
             UnityEngine.Debug.Log("[Duello] chroma3 " + on + " mask " + cam.cullingMask);
         }
 
