@@ -596,6 +596,9 @@ namespace Duello
             if (on) cam.cullingMask &= ~sim; else cam.cullingMask |= sim;
             foreach (var r in FindObjectsByType<Renderer>(FindObjectsSortMode.None))
                 if (r.gameObject.scene.name != null && r.gameObject.scene.name.Contains("Simulation")) r.enabled = !on;
+            foreach (var pl in FindObjectsByType<UnityEngine.XR.ARFoundation.ARPlane>(FindObjectsSortMode.None))
+                foreach (var r in pl.GetComponentsInChildren<Renderer>(true)) r.enabled = !on;
+            var pm = FindFirstObjectByType<UnityEngine.XR.ARFoundation.ARPlaneManager>(); if (pm) pm.enabled = !on;
             UnityEngine.Debug.Log("[Duello] chroma " + on + " mask " + cam.cullingMask);
         }
 
