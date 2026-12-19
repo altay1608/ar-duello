@@ -29,6 +29,22 @@ namespace Duello
 
         public void Begin() { Clear(); Wave = 0; m_Fwd = m_Ar.Flat(m_Ar.Cam.transform.forward); NextWave(); }
 
+        /// <summary>Mağaza görseli için drone'ları kameranın önüne dizer ve sabitler.</summary>
+        public void Showcase()
+        {
+            var t = m_Ar.Cam.transform; var fwd = m_Ar.Flat(t.forward);
+            var spots = new[] { new Vector3(-0.55f, 0.35f, 2.4f), new Vector3(0.75f, 0.6f, 3.4f), new Vector3(-1.5f, 0.85f, 4.6f), new Vector3(1.9f, 0.25f, 5.2f) };
+            var rot = Quaternion.LookRotation(fwd);
+            for (int i = 0; i < List.Count; i++)
+            {
+                var d = List[i]; if (!d.Go) continue;
+                if (i >= spots.Length) { d.Go.SetActive(false); continue; }
+                var p = t.position + rot * spots[i];
+                d.Go.transform.position = p; d.Target = p; d.NextMove = d.NextShot = Time.time + 9999f;
+                d.Go.transform.rotation = Quaternion.LookRotation(m_Ar.Flat(t.position - p));
+            }
+        }
+
         public void Clear() { foreach (var d in List) if (d.Go) Destroy(d.Go); List.Clear(); }
 
         void NextWave()

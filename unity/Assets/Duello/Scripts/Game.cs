@@ -575,7 +575,26 @@ namespace Duello
             else if (a[0] == "shield") UseShield();
             else if (a[0] == "ehp") m_EHp = m_EMax * 0.4f;
             else if (a[0] == "stage") UnityEngine.Debug.Log("[Duello] sahne " + m_Stage.DebugInfo());
+            else if (a[0] == "chroma") Chroma(a.Length < 2 || a[1] == "1");
+            else if (a[0] == "dpose") m_Drones.Showcase();
+            else if (a[0] == "fire") { m_Firing = true; TryFire(); Invoke(nameof(StopFire), 0.12f); }
             else if (a[0] == "bundle") { OpenStore(false); OpenBundle(a.Length > 1 ? int.Parse(a[1]) : 1); if (a.Length > 2) { m_BundleSel = int.Parse(a[2]); RenderBundle(); } }
+        }
+
+        void StopFire() => m_Firing = false;
+
+        /// <summary>Mağaza görseli için: kamera görüntüsü yerine düz yeşil (sonradan gerçek oda fotoğrafıyla birleştirilir).</summary>
+        void Chroma(bool on)
+        {
+            var cam = m_Ar.Cam;
+            if (m_Ar.Background) m_Ar.Background.enabled = !on;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = on ? new Color(0f, 1f, 0f, 1f) : Color.black;
+            const int sim = (1 << 30) | (1 << 31);
+            if (on) cam.cullingMask &= ~sim; else cam.cullingMask |= sim;
+            foreach (var r in FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+                if (r.gameObject.scene.name != null && r.gameObject.scene.name.Contains("Simulation")) r.enabled = !on;
+            UnityEngine.Debug.Log("[Duello] chroma " + on + " mask " + cam.cullingMask);
         }
 
         void SwapWeapon()
